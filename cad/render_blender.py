@@ -29,6 +29,7 @@ MATERIALS = {               # base colour, metallic, roughness
     "pcb2": ((0.05, 0.10, 0.30, 1), 0.0, 0.50),
     "handle": ((0.95, 0.85, 0.15, 1), 0.0, 0.40),   # hot-stick yellow
     "estop": ((0.85, 0.05, 0.05, 1), 0.0, 0.40),
+    "magnet": ((0.55, 0.05, 0.08, 1), 0.3, 0.40),
 }
 
 
@@ -148,6 +149,22 @@ def label(text, at, cam, size=0.011, align="LEFT"):
     return ob
 
 
+def leader_line(p0, p1, width=0.00025):
+    cu = bpy.data.curves.new("leader", "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = width
+    sp = cu.splines.new("POLY")
+    sp.points.add(1)
+    sp.points[0].co = (*p0, 1)
+    sp.points[1].co = (*p1, 1)
+    ob = bpy.data.objects.new("leader", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    m = bpy.data.materials.new("leader")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.05, 0.05, 0.05, 1)
+    cu.materials.append(m)
+
+
 def main():
     man = json.loads((BUILD / "manifest.json").read_text())
     reset()
@@ -202,6 +219,22 @@ def main():
         else:
             label(e["name"], Vector((lo.x - 0.015, lo.y, zc)), cam, align="RIGHT")
     render(OUT / "exploded_base_joint.jpg")
+    for ob in [o for o in bpy.context.scene.objects if o.name.startswith(("lbl_", "leader"))]:
+        bpy.data.objects.remove(ob)
+    remove_camera()
+
+    # ---------------- cutaway: where the encoder sits
+    exp.hide_render = True
+    cut, objs = import_scene(man["scenes"]["cutaway_encoder"], mats, "cutaway")
+    cam = camera((0.035, 0.0, 0.045), (0, -1, 0), 1.0, ortho=0.21)
+    for ob, e in objs:
+        if not e.get("leader"):
+            continue
+        (px, pz), (lx, lz) = e["leader"]
+        y = -0.001
+        leader_line((px * MM, y, pz * MM), ((lx - 2) * MM, y, lz * MM))
+        label(e["name"], Vector((lx * MM, y, lz * MM)), cam, size=0.0042)
+    render(OUT / "encoder_cutaway.jpg")
 
 
 main()

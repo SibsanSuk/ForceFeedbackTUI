@@ -165,16 +165,43 @@ def exploded_joint():
     return [(n, mat, mm.translate([0, 0, dz]), side) for n, mat, mm, dz, side in items]
 
 
+def cutaway_encoder():
+    """Right base joint cut in half at y = 0, seen from the front, to show where the encoder
+    sits. 4th field: (point on the part, label position) as (x, z) in mm."""
+    keep = lambda m: m.trim_by_plane([0, 1, 0], 0)      # keeps y >= 0
+    z_mag = P.SHAFT_BOTTOM_Z - 6.0
+    chip_top = z_mag - 1.5
+    items = [
+        ("plate", "plywood", P.box(-60, 70, 0, 60, -P.PLATE_T, 0), None),
+        ("encoder_mount", "print2", keep(P.encoder_mount()), ((13, 2.0), (60, -6))),
+        ("MT6701 board (1.5 mm air gap)", "pcb",
+         keep(P.board(P.ENC_BOARD, P.ENC_BOARD, P.ENC_BOARD_T, chip_top - P.ENC_BOARD_T)), ((7, chip_top - 0.8), (60, 3))),
+        ("magnet 6 x 2.5 (diametric)", "magnet", keep(P.cyl(P.MAGNET_D / 2, z_mag, z_mag + P.MAGNET_H)),
+         ((1.5, z_mag + 1.2), (60, 12))),
+        ("magnet_holder (set screw on shaft)", "print2", keep(P.magnet_holder()), ((6.5, 17), (60, 21))),
+        ("608 bearing (lower)", "steel", keep(P.bearing_608(28.0)), ((9, 31.5), (60, 31.5))),
+        ("8 mm shaft", "steel", keep(P.shaft_base()), ((2, 52), (60, 52))),
+        ("bearing_tower", "print", keep(P.bearing_tower()), ((24, 62), (60, 63))),
+        ("608 bearing (top)", "steel", keep(P.bearing_608(P.TOWER_H - P.BRG_W)), ((9, 76.5), (60, 74))),
+        ("shaft_spacer", "print2", keep(P.shaft_spacer()), ((5, 82.5), (60, 83))),
+        ("sector hub (2 set screws)", "print", keep(P.sector("right").rotate([0, 0, 25])), ((12, 97), (60, 104))),
+    ]
+    return items
+
+
 def export_scene(name, items, out_dir):
     files = []
     for k, it in enumerate(items):
         n, mat, m = it[:3]
         labels = it[3] if len(it) > 3 else None
+        leader = None
+        if isinstance(labels, tuple):
+            leader, labels = labels, "leader"
         fn = f"{name}_{k:02d}.stl"
         to_trimesh(m).export(out_dir / fn)
         bb = m.bounding_box()
         files.append(dict(file=fn, name=n, material=mat,
-                          bbox=[list(bb[:3]), list(bb[3:])], label=labels))
+                          bbox=[list(bb[:3]), list(bb[3:])], label=labels, leader=leader))
     return files
 
 
@@ -289,6 +316,7 @@ def main():
         "scenes": {
             "assembly": export_scene("asm", items, build / "assembly"),
             "exploded_joint": export_scene("exp", exploded_joint(), build / "assembly"),
+            "cutaway_encoder": export_scene("cut", cutaway_encoder(), build / "assembly"),
         },
     }
     (build / "manifest.json").write_text(json.dumps(manifest, indent=1))

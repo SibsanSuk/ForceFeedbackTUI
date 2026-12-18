@@ -45,8 +45,8 @@ BRG_POCKET = 22.15    # press fit for PLA/PETG, tune for your printer
 TUBE = 20.0           # 20 x 20 mm, wall 1.5 mm
 TUBE_CLEAR = 0.6
 
-# cable: braided PE (Dyneema) fishing line
-CABLE_D = 0.6
+# cable: braided PE (Dyneema) fishing line, 8-strand, 120 lb class (0.50 mm, ~55 kg)
+CABLE_D = 0.5
 
 # MT6701 magnetic encoder board and its diametric magnet (VERIFY board size)
 ENC_BOARD = 20.0      # square board side, pocket is 0.4 mm larger
