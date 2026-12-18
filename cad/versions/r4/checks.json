@@ -1,0 +1,495 @@
+{
+ "version": "r4",
+ "material": "PLA",
+ "note": "Model checks only. Nothing here has been test printed.",
+ "parts": {
+  "joint_base": {
+   "quantity": 2,
+   "printed_upside_down": false,
+   "size_mm": [
+    90.0,
+    224.7,
+    86.0
+   ],
+   "volume_cm3": 491.7,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 3780,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 16842,
+   "cg_over_contact": true,
+   "height_over_footprint": 1.0,
+   "brim": false
+  },
+  "sector_right": {
+   "quantity": 1,
+   "printed_upside_down": false,
+   "size_mm": [
+    240.8,
+    186.7,
+    30.4
+   ],
+   "volume_cm3": 217.8,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 1610,
+   "overhang_sloped_mm2": 54,
+   "bed_contact_mm2": 26012,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.2,
+   "brim": false
+  },
+  "sector_left": {
+   "quantity": 1,
+   "printed_upside_down": false,
+   "size_mm": [
+    240.8,
+    186.7,
+    30.4
+   ],
+   "volume_cm3": 217.8,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 1610,
+   "overhang_sloped_mm2": 54,
+   "bed_contact_mm2": 26012,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.2,
+   "brim": false
+  },
+  "drum": {
+   "quantity": 2,
+   "printed_upside_down": false,
+   "size_mm": [
+    18.0,
+    18.0,
+    19.6
+   ],
+   "volume_cm3": 2.9,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 25,
+   "bed_contact_mm2": 234,
+   "cg_over_contact": true,
+   "height_over_footprint": 1.1,
+   "brim": true
+  },
+  "magnet_holder": {
+   "quantity": 2,
+   "printed_upside_down": false,
+   "size_mm": [
+    14.0,
+    14.0,
+    19.5
+   ],
+   "volume_cm3": 2.1,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 30,
+   "overhang_sloped_mm2": 11,
+   "bed_contact_mm2": 124,
+   "cg_over_contact": true,
+   "height_over_footprint": 1.4,
+   "brim": true
+  },
+  "encoder_mount": {
+   "quantity": 2,
+   "printed_upside_down": false,
+   "size_mm": [
+    31.0,
+    31.0,
+    4.9
+   ],
+   "volume_cm3": 4.3,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 961,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.2,
+   "brim": false
+  },
+  "shaft_spacer": {
+   "quantity": 2,
+   "printed_upside_down": false,
+   "size_mm": [
+    12.0,
+    12.0,
+    6.8
+   ],
+   "volume_cm3": 0.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 60,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.6,
+   "brim": true
+  },
+  "link_proximal_a": {
+   "quantity": 2,
+   "printed_upside_down": false,
+   "size_mm": [
+    222.5,
+    60.0,
+    20.0
+   ],
+   "volume_cm3": 155.8,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 119,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 9029,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.3,
+   "brim": false
+  },
+  "link_proximal_b": {
+   "quantity": 2,
+   "printed_upside_down": true,
+   "size_mm": [
+    222.5,
+    51.2,
+    20.0
+   ],
+   "volume_cm3": 127.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 140,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 7610,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.4,
+   "brim": false
+  },
+  "link_distal_end": {
+   "quantity": 4,
+   "printed_upside_down": false,
+   "size_mm": [
+    235.0,
+    30.0,
+    20.0
+   ],
+   "volume_cm3": 106.7,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 119,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 6032,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.7,
+   "brim": false
+  },
+  "link_distal_mid": {
+   "quantity": 2,
+   "printed_upside_down": true,
+   "size_mm": [
+    235.0,
+    30.0,
+    20.0
+   ],
+   "volume_cm3": 102.3,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 280,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 6648,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.7,
+   "brim": false
+  },
+  "elbow_bearing": {
+   "quantity": 2,
+   "printed_upside_down": false,
+   "size_mm": [
+    105.0,
+    34.0,
+    29.4
+   ],
+   "volume_cm3": 57.1,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 1688,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 2728,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.9,
+   "brim": false
+  },
+  "elbow_pin_left": {
+   "quantity": 1,
+   "printed_upside_down": false,
+   "size_mm": [
+    102.0,
+    30.4,
+    29.4
+   ],
+   "volume_cm3": 55.2,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 1369,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 2847,
+   "cg_over_contact": true,
+   "height_over_footprint": 1.0,
+   "brim": false
+  },
+  "elbow_pin_right": {
+   "quantity": 1,
+   "printed_upside_down": true,
+   "size_mm": [
+    102.0,
+    30.4,
+    59.8
+   ],
+   "volume_cm3": 72.2,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 1479,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 2737,
+   "cg_over_contact": true,
+   "height_over_footprint": 2.0,
+   "brim": false
+  },
+  "pin_washer": {
+   "quantity": 3,
+   "printed_upside_down": false,
+   "size_mm": [
+    11.0,
+    11.0,
+    1.0
+   ],
+   "volume_cm3": 0.0,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 40,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": true
+  },
+  "end_bearing": {
+   "quantity": 1,
+   "printed_upside_down": false,
+   "size_mm": [
+    108.0,
+    40.0,
+    29.4
+   ],
+   "volume_cm3": 64.1,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 1702,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 2958,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.7,
+   "brim": false
+  },
+  "end_pin": {
+   "quantity": 1,
+   "printed_upside_down": false,
+   "size_mm": [
+    110.0,
+    44.0,
+    73.4
+   ],
+   "volume_cm3": 89.7,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 1369,
+   "overhang_sloped_mm2": 32,
+   "bed_contact_mm2": 2847,
+   "cg_over_contact": true,
+   "height_over_footprint": 2.4,
+   "brim": false
+  },
+  "caster_leg": {
+   "quantity": 1,
+   "printed_upside_down": true,
+   "size_mm": [
+    40.0,
+    40.0,
+    108.4
+   ],
+   "volume_cm3": 72.6,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 302,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 945,
+   "cg_over_contact": true,
+   "height_over_footprint": 2.7,
+   "brim": false
+  },
+  "handle_grip": {
+   "quantity": 1,
+   "printed_upside_down": true,
+   "size_mm": [
+    34.0,
+    34.0,
+    180.0
+   ],
+   "volume_cm3": 74.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 28,
+   "bed_contact_mm2": 907,
+   "cg_over_contact": true,
+   "height_over_footprint": 5.3,
+   "brim": true
+  }
+ },
+ "files_vs_previous": {
+  "previous": "r3",
+  "unchanged": [
+   "encoder_mount",
+   "magnet_holder",
+   "shaft_spacer"
+  ],
+  "changed": [
+   "caster_leg",
+   "drum",
+   "elbow_bearing",
+   "elbow_pin_left",
+   "elbow_pin_right",
+   "end_bearing",
+   "end_pin",
+   "handle_grip",
+   "joint_base",
+   "link_distal_end",
+   "link_distal_mid",
+   "link_proximal_a",
+   "link_proximal_b",
+   "sector_left",
+   "sector_right"
+  ],
+  "new": [
+   "pin_washer"
+  ],
+  "removed": []
+ },
+ "sweep_workspace": {
+  "poses": 49,
+  "collisions": {}
+ },
+ "sweep_base_joint": {
+  "poses": 58,
+  "range_deg": [
+   -46.6,
+   96.3
+  ],
+  "collisions": {}
+ },
+ "must_collide": [
+  {
+   "test": "lap joint shifted +0.5, +0.0 mm",
+   "blocked": true,
+   "note": "shared volume 7.05 mm3 (dowels)"
+  },
+  {
+   "test": "lap joint shifted -0.5, +0.0 mm",
+   "blocked": true,
+   "note": "shared volume 486.79 mm3 (dowels)"
+  },
+  {
+   "test": "lap joint shifted +0.0, +0.5 mm",
+   "blocked": true,
+   "note": "shared volume 7.05 mm3 (dowels)"
+  },
+  {
+   "test": "lap joint shifted +0.0, -0.5 mm",
+   "blocked": true,
+   "note": "shared volume 7.05 mm3 (dowels)"
+  },
+  {
+   "test": "link end shifted +0.5 mm sideways in its socket",
+   "blocked": true,
+   "note": "shared volume 393.72 mm3"
+  },
+  {
+   "test": "link end shifted -0.5 mm sideways in its socket",
+   "blocked": true,
+   "note": "shared volume 393.72 mm3"
+  },
+  {
+   "test": "joint turned 5 deg past its range",
+   "blocked": true,
+   "note": "shared volume 5.6 mm3 (stop nut against the block)"
+  },
+  {
+   "test": "joint turned 15 deg past its range",
+   "blocked": true,
+   "note": "shared volume 74.2 mm3 (stop nut against the block)"
+  },
+  {
+   "test": "joint turned 25 deg past its range",
+   "blocked": true,
+   "note": "shared volume 94.7 mm3 (stop nut against the block)"
+  }
+ ],
+ "stress": [
+  {
+   "feature": "proximal link end 20 x 20 at the socket mouth",
+   "load": "full joint torque 4.54 N*m",
+   "stress_MPa": 4.3,
+   "allowable_MPa": 50.0,
+   "direction": "along the strands (link printed flat)",
+   "safety_factor": 11.7
+  },
+  {
+   "feature": "proximal link, one half of the lap joint",
+   "load": "2.27 N*m at the lap",
+   "stress_MPa": 0.7,
+   "allowable_MPa": 50.0,
+   "direction": "along the strands",
+   "safety_factor": 67.7
+  },
+  {
+   "feature": "socket side walls on the sector",
+   "load": "full joint torque 4.54 N*m",
+   "stress_MPa": 1.4,
+   "allowable_MPa": 50.0,
+   "direction": "along the strands",
+   "safety_factor": 34.8
+  },
+  {
+   "feature": "cable anchor post, 12 mm",
+   "load": "cable 50 N (working + 15 N preload), 10 mm lever",
+   "stress_MPa": 2.9,
+   "allowable_MPa": 20.0,
+   "direction": "between layers (post printed upright)",
+   "safety_factor": 6.8
+  },
+  {
+   "feature": "end stop block on the bearing tower",
+   "load": "189 N on the stop (full joint torque, no impact)",
+   "stress_MPa": 4.1,
+   "allowable_MPa": 20.0,
+   "direction": "between layers (block printed upright)",
+   "safety_factor": 4.9
+  },
+  {
+   "feature": "handle grip tube at the socket rim",
+   "load": "10 N sideways at the top of the grip",
+   "stress_MPa": 0.6,
+   "allowable_MPa": 20.0,
+   "direction": "between layers (grip printed upright)",
+   "safety_factor": 36.3
+  },
+  {
+   "feature": "handle grip tube at the socket rim",
+   "load": "100 N sideways at the top of the grip",
+   "stress_MPa": 5.5,
+   "allowable_MPa": 20.0,
+   "direction": "between layers (grip printed upright)",
+   "safety_factor": 3.6
+  }
+ ]
+}

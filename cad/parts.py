@@ -25,6 +25,8 @@ import numpy as np
 from manifold3d import CrossSection, Manifold
 
 SEG = 96  # circle segments
+VERSION = "r4"   # bump whenever any STL changes; build.py writes to versions/<VERSION>/
+MATERIAL = "PLA"
 
 # ---------------------------------------------------------------- mechanism (from sim/design.json)
 L1 = 425.0          # proximal link, joint axis to elbow axis
@@ -48,7 +50,7 @@ BRG_POCKET = 22.15    # press fit for PLA/PETG, tune for your printer
 
 # link section: printed links and 20 x 20 aluminium profile (2020 T-slot) fit the same sockets
 TUBE = 20.0
-TUBE_CLEAR = 0.6
+TUBE_CLEAR = 0.4             # 0.2 mm per side, sliding fit in PLA
 LINK_W_PROX = (60.0, 36.0)   # printed proximal link width at the base end / elbow end
 LINK_W_DIST = (30.0, 30.0)   # printed distal link width
 LAP = 60.0                   # half-lap length between printed link segments
@@ -83,10 +85,16 @@ SECTOR_Z0, SECTOR_T = 87.0, 6.0      # sector plate
 RIM_H = 10.0                         # height of the rim band
 RIM_LIP, RIM_LIP_T = 0.6, 1.0        # guard lips at the top and bottom of the band
 TRACK_Z = (SECTOR_Z0 + RIM_LIP_T, SECTOR_Z0 + RIM_H - RIM_LIP_T)
+# End stop of the base joint: an M4 screw with its nut under the sector plate meets a
+# block on top of the bearing tower just past each end of the joint range.
+STOP_R = 24.0                        # radius of the stop screw from the joint axis
+STOP_OVER = 3.0                      # degrees past the joint range where it touches
+STOP_NUT_R = 3.5
+STOP_Z = (TOWER_H, SECTOR_Z0 - 1.0)  # block on the tower
 DRUM_NECK_R = 6.2                    # drum radius where the lips pass
 DRUM_FLANGE_R = 9.0
 SLEEVE_WALL, SLEEVE_FLOOR, SLEEVE_ROOF = 5.0, 5.0, 4.0
-SLEEVE_IN = TUBE + TUBE_CLEAR        # 20.6
+SLEEVE_IN = TUBE + TUBE_CLEAR        # 20.4
 SLEEVE_LEN = 74.0                    # tube engagement
 SLEEVE_START = 14.0                  # distance from joint axis to the sleeve's inner end
 SLEEVE_BOLTS = (35.0, 70.0)          # M4 through-bolts, distance from the joint axis
@@ -101,8 +109,9 @@ def level(floor_z: float) -> dict:
 
 
 LEV_A = level(SECTOR_Z0 + SECTOR_T - SLEEVE_FLOOR)   # proximal tubes (floor = sector plate)
-LEV_B = level(LEV_A["top"] + 0.9)                      # left distal tube
-LEV_C = level(LEV_B["top"] + 1.0)                      # right distal tube
+PIN_WASHER_T = 1.0                   # printed washer between a pin boss and the bearing below
+LEV_B = level(LEV_A["top"] + PIN_WASHER_T)                      # left distal tube
+LEV_C = level(LEV_B["top"] + PIN_WASHER_T)                      # right distal tube
 HUB_D = 34.0
 BOSS_D = 28.0         # elbow pin boss
 HOUSING_D = 34.0      # elbow bearing housing
@@ -186,6 +195,8 @@ def joint_base() -> Manifold:
     for sx in (-1, 1):                                          # side webs tie the towers together
         x0, x1 = sorted((sx * 24, sx * 30))
         s += box(x0, x1, -C + 28, -29, 0, 70)
+    for blk in _stop_blocks():                                  # end stops, see STOP_R
+        s += blk
     cut = cyl(4.6, -1, TOWER_H + 1)                             # shaft clearance
     cut += cyl(BRG_POCKET / 2, TOWER_H - BRG_W - 0.2, TOWER_H + 1)   # top bearing
     cut += cyl(BRG_POCKET / 2, 28.0, 28.0 + BRG_W + 0.2)        # lower bearing (from below)
@@ -253,7 +264,10 @@ def drum() -> Manifold:
     cone_h = DRUM_FLANGE_R - 0.4 - DRUM_NECK_R
     s = cyl(DRUM_FLANGE_R, z0, collar_top)
     s += cyl(DRUM_NECK_R, collar_top, neck_top)
-    s += cyl(DRUM_R, zone0, zone1)
+    lead = DRUM_R - DRUM_NECK_R                      # 45 deg lead-in, no flat overhang
+    # half of the cone sits in the neck, so the full-radius zone only loses lead / 2
+    s += Manifold.cylinder(lead, DRUM_NECK_R, DRUM_R, SEG).translate([0, 0, zone0 - lead / 2])
+    s += cyl(DRUM_R, zone0 + lead / 2, zone1)
     s += Manifold.cylinder(cone_h, DRUM_NECK_R, DRUM_NECK_R + cone_h, SEG).translate([0, 0, neck_top])
     s += cyl(DRUM_NECK_R + cone_h, neck_top + cone_h, neck_top + cone_h + 0.6)
     cut = cyl(M775_SHAFT_D / 2 + 0.05, z0 - 1, neck_top + cone_h + 2)
@@ -270,6 +284,29 @@ def _arc_limits_right() -> tuple[float, float]:
     return centre - half, centre + half
 
 
+def _stop_angle() -> float:
+    """Link-frame angle of the stop screw: opposite the link, in the middle of the sector."""
+    return -90.0 - sum(Q_RIGHT) / 2
+
+
+def _stop_blocks() -> list:
+    """Two blocks on the bearing tower, mirror images about the y axis, so one joint_base
+    fits both sides. The stop nut touches a block STOP_OVER degrees past the joint range."""
+    half = math.degrees(math.asin(STOP_NUT_R / STOP_R))
+    near = _stop_angle() + Q_RIGHT[1] + STOP_OVER + half        # block face, world angle
+    blk = pie(STOP_R + 6, near, near + 24, *STOP_Z, r_in=STOP_R - 6)
+    return [blk, blk.mirror([1, 0, 0])]
+
+
+def stop_screw(side: str = "right") -> Manifold:
+    """M4 x 10 cap screw through the sector plate with a nut underneath (bought)."""
+    x, y = polar(STOP_R, _stop_angle())
+    z1 = SECTOR_Z0 + SECTOR_T
+    m = cyl(3.5, z1, z1 + 4, x, y) + cyl(2.0, z1 - 10, z1, x, y)
+    m += cyl(STOP_NUT_R, SECTOR_Z0 - 3.2, SECTOR_Z0, x, y)
+    return m.mirror([1, 0, 0]) if side == "left" else m
+
+
 def sector(side: str = "right") -> Manifold:
     """Capstan sector, hub and the socket for the proximal link, one print.
     The motor torque goes cable -> sector -> link; the shaft only carries the bearings
@@ -284,8 +321,10 @@ def sector(side: str = "right") -> Manifold:
     rib_h = 6.0
     # rim band: a wide flat cable track with a guard lip above and below
     s += pie(SECTOR_R, a0, a1, z0, z0 + RIM_H, r_in=SECTOR_R - 8)
-    for zl in (z0, z0 + RIM_H - RIM_LIP_T):
-        s += pie(SECTOR_R + RIM_LIP, a0, a1, zl, zl + RIM_LIP_T, r_in=SECTOR_R - 1)
+    s += pie(SECTOR_R + RIM_LIP, a0, a1, z0, z0 + RIM_LIP_T, r_in=SECTOR_R - 1)
+    zl = z0 + RIM_H - RIM_LIP_T
+    for k in (1, 2, 3):                       # upper lip in 0.2 mm steps (prints without support)
+        s += pie(SECTOR_R + RIM_LIP * k / 3, a0, a1, zl + (k - 1) * 0.2, z0 + RIM_H, r_in=SECTOR_R - 1)
     for ang in (a0 + 2, mid - 43.5, mid - 14.5, mid + 14.5, mid + 43.5, a1 - 2):
         s += box(15, SECTOR_R - 7, -2, 2, z1, z1 + rib_h).rotate([0, 0, ang])
     # cable anchors: a post just past each arc end, inside the rim so it never reaches the
@@ -303,6 +342,7 @@ def sector(side: str = "right") -> Manifold:
         cut += nut_slot(9.6, ang, z0 + 11, z0 + 16)
     for ax, ay in anchors:                                    # M3 tension screws
         cut += cyl(1.25, z0 - 1, z1 + 11, ax, ay)
+    cut += cyl(2.2, z0 - 1, z1 + 1, *polar(STOP_R, _stop_angle()))   # end stop screw M4
     for k in (-2, -1, 0, 1, 2):                               # lightening holes
         hx, hy = polar(0.6 * SECTOR_R, mid + k * 29)
         cut += cyl(14, z0 - 1, z1 + 1, hx, hy)
@@ -330,9 +370,9 @@ def elbow_bearing() -> Manifold:
 def elbow_pin(lev: dict) -> Manifold:
     """On the inner end of a distal tube. The M8 bolt is clamped here and turns in the
     bearings of the elbow housing below. lev = LEV_B (left) or LEV_C (right)."""
-    z0 = LEV_A["top"] + 0.3
+    z0 = LEV_A["top"] + PIN_WASHER_T         # flat underside; pin_washer sits on the inner race
     z1 = lev["top"]
-    s = cyl(BOSS_D / 2, z0, z1) + cyl(5.5, z0 - 0.3, z0)     # ring touches the inner race only
+    s = cyl(BOSS_D / 2, z0, z1)
     sl, sl_cut = sleeve(+1, lev, inner=SLEEVE_START - 4)
     s += sl
     cut = sl_cut + cyl(4.2, z0 - 2, z1 + 1)
@@ -354,16 +394,24 @@ HANDLE_SOCKET_DEPTH = 40.0
 
 def end_pin() -> Manifold:
     """Handle joint, on the end of the right distal tube. Holds the M8 bolt and the handle."""
-    z0 = LEV_B["top"] + 0.5
+    z0 = LEV_B["top"] + PIN_WASHER_T         # flat underside, level with the socket floor
     floor_top = LEV_C["top"] + 4.0
-    s = cyl(BOSS_D / 2, z0, LEV_C["top"]) + cyl(5.5, z0 - 0.3, z0)
+    s = cyl(BOSS_D / 2, z0, LEV_C["top"])
     sl, sl_cut = sleeve(-1, LEV_C, inner=SLEEVE_START - 4)
     s += sl
-    s += cyl(HANDLE_D / 2 + 5.0, LEV_C["top"] - 4, floor_top + HANDLE_SOCKET_DEPTH)
+    r_cup = HANDLE_D / 2 + 5.0
+    s += cyl(r_cup, LEV_C["top"] - 4, floor_top + HANDLE_SOCKET_DEPTH)
+    flare = r_cup - BOSS_D / 2                # 45 deg cone under the cup, so it prints upright
+    s += Manifold.cylinder(flare, BOSS_D / 2, r_cup, SEG).translate([0, 0, LEV_C["top"] - 4 - flare])
     cut = sl_cut + cyl(4.2, z0 - 2, floor_top + 1)
     cut += cyl(HANDLE_D / 2 + 0.3, floor_top, floor_top + HANDLE_SOCKET_DEPTH + 1)
     cut += hcyl(2.2, 70, "x", (0, 0, floor_top + HANDLE_SOCKET_DEPTH - 12))   # M4 cross bolt
     return s - cut
+
+
+def pin_washer(z: float) -> Manifold:
+    """Printed washer on the bearing inner race, under a pin boss."""
+    return cyl(5.5, z, z + PIN_WASHER_T) - cyl(4.2, z - 1, z + PIN_WASHER_T + 1)
 
 
 CASTER_BOTTOM_Z = -PLATE_T + BALL_UNIT_H
@@ -415,7 +463,10 @@ def printed_link(axis_len: float, lev: dict, widths) -> list[Manifold]:
         return box(x, x + e, -w / 2, w / 2, z0, z1)
 
     body = Manifold.hull(slab(sock + 12, widths[0]) + slab(axis_len - sock - 12, widths[1]))
-    full = box(TUBE_START, sock + e, -t, t, z0, z1) + box(axis_len - sock, axis_len - TUBE_START, -t, t, z0, z1)
+    def spigot(x0, x1, ch=0.5):               # chamfered long edges: no elephant foot in the socket
+        return Manifold.hull(box(x0, x1, -t + ch, t - ch, z0, z1) + box(x0, x1, -t, t, z0 + ch, z1 - ch))
+
+    full = spigot(TUBE_START, sock + e) + spigot(axis_len - sock, axis_len - TUBE_START)
     full += Manifold.hull(slab(sock, TUBE) + slab(sock + 12, widths[0])) + body
     full += Manifold.hull(slab(axis_len - sock - 12, widths[1]) + slab(axis_len - sock, TUBE))
     cut = Manifold()
@@ -444,7 +495,16 @@ def printed_link(axis_len: float, lev: dict, widths) -> list[Manifold]:
             region += box(lo - LAP / 2, lo + LAP / 2, -big, big, *((z0 - 1, zm) if lower else (zm, z1 + 1)))
         if not last:
             region += box(hi - LAP / 2, hi + LAP / 2, -big, big, *((z0 - 1, zm) if lower else (zm, z1 + 1)))
-        segs.append(full ^ region)
+        seg = full ^ region
+        # two dowels per lap take the shear, so the joint does not rely on bolt clearance
+        for c in ([] if first else [lo]) + ([] if last else [hi]):
+            dy = _link_width(c, axis_len, widths) / 4
+            for sy in (-1, 1):
+                if lower:
+                    seg += cyl(3.0, zm - 0.01, zm + 2.0, c, sy * dy)
+                else:
+                    seg -= cyl(3.15, zm - 0.01, zm + 2.4, c, sy * dy)
+        segs.append(seg)
     return segs
 
 
@@ -463,7 +523,9 @@ def handle_grip() -> Manifold:
     """Printed hot-stick stand-in, 34 mm like 1 inch PVC pipe so either fits the socket."""
     z0 = LEV_C["top"] + 4.0
     s = cyl(HANDLE_D / 2, z0, z0 + HANDLE_LEN)
-    cut = cyl(HANDLE_D / 2 - 4, z0 - 1, z0 + HANDLE_LEN - 4)
+    r_in = HANDLE_D / 2 - 4
+    cut = cyl(r_in, z0 - 1, z0 + HANDLE_LEN - 4 - r_in)
+    cut += Manifold.cylinder(r_in, r_in, 0.01, SEG).translate([0, 0, z0 + HANDLE_LEN - 4 - r_in])   # 45 deg roof
     cut += hcyl(2.2, 70, "x", (0, 0, z0 + HANDLE_SOCKET_DEPTH - 12))
     return s - cut
 
@@ -483,11 +545,12 @@ PRINTED = {
     "link_distal_mid": (lambda: link_distal()[1], 2, True),
     "elbow_bearing": (elbow_bearing, 2, False),
     "elbow_pin_left": (lambda: elbow_pin(LEV_B), 1, False),
-    "elbow_pin_right": (lambda: elbow_pin(LEV_C), 1, False),
+    "elbow_pin_right": (lambda: elbow_pin(LEV_C), 1, True),
+    "pin_washer": (lambda: pin_washer(0.0), 3, False),
     "end_bearing": (end_bearing, 1, False),
     "end_pin": (end_pin, 1, False),
     "caster_leg": (caster_leg, 1, True),
-    "handle_grip": (handle_grip, 1, False),
+    "handle_grip": (handle_grip, 1, True),
 }
 
 

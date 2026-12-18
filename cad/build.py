@@ -3,7 +3,10 @@
     cd cad && ../.venv/bin/python build.py
 
 Outputs
-  stl/<part>.stl           printable parts, in print orientation, sitting on z = 0
+  versions/<VERSION>/stl/<part>.stl   printable parts, in print orientation, sitting on z = 0
+  versions/<VERSION>/checks.json      every check result of this release
+  versions/<VERSION>/src/             the scripts that made it
+  versions/<VERSION>/<VERSION>_stl.zip
   build/assembly/*.stl     every part placed in the world frame (for render_blender.py)
   build/manifest.json      which file is which part, its material and its scene
   base_plate_drill.svg     1:1 hole layout for the 540 x 320 mm board
@@ -21,9 +24,11 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
+import checks as C
 import parts as P
 
 HERE = Path(__file__).parent
+RELEASE = HERE / "versions" / P.VERSION
 sys.path.insert(0, str(HERE.parent / "sim"))
 from fivebar import FiveBar  # noqa: E402
 
@@ -55,11 +60,11 @@ def pose(p_mm):
 
 # ------------------------------------------------------------------ printable STLs
 def export_printables():
-    out = HERE / "stl"
-    out.mkdir(exist_ok=True)
-    rows = []
+    out = RELEASE / "stl"
+    out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.stl"):
         old.unlink()
+    report = {}
     for name, (fn, qty, flip) in P.PRINTED.items():
         m = fn()
         if flip:
@@ -68,17 +73,35 @@ def export_printables():
         tm.apply_translation(-tm.bounds[0] * [0, 0, 1] - [*tm.bounds.mean(axis=0)[:2], 0])
         assert tm.is_watertight, name
         tm.export(out / f"{name}.stl")
-        ext = tm.extents
-        rows.append((name, qty, ext, tm.volume / 1000))
-    print("\nPrinted parts (bed footprint x by y, height, volume):")
-    for name, qty, ext, vol in rows:
-        flag = ""
-        if max(ext[:2]) > 220:                      # does it fit a 220 mm bed turned 45 degrees?
-            flag = ("  <-- place diagonally on a 220 mm bed" if (ext[0] + ext[1]) / 2 ** 0.5 <= 215
-                    else "  <-- needs a 256 mm bed")
-        print(f"  {name:16s} x{qty}  {ext[0]:6.1f} x {ext[1]:6.1f} mm, h {ext[2]:5.1f} mm, "
-              f"{vol:6.1f} cm3{flag}")
-    return rows
+        report[name] = dict(quantity=qty, printed_upside_down=flip, **C.print_report(name, tm))
+    print(f"\nPrinted parts {P.VERSION}, in print orientation "
+          "(size, ceilings, slopes over 45 deg, bed contact; * = brim advised):")
+    for name, r in report.items():
+        x, y, z = r["size_mm"]
+        bed = "  needs a 256 mm bed" if max(x, y) > 220 and (x + y) / 2 ** 0.5 > 215 else \
+              ("  diagonal on a 220 mm bed" if max(x, y) > 220 else "")
+        assert r["bodies"] == 1, name
+        print(f"  {name:16s} x{r['quantity']}  {x:6.1f} x {y:6.1f} x {z:5.1f} mm  ceil {r['overhang_flat_mm2']:5d}"
+              f"  slope {r['overhang_sloped_mm2']:5d}  contact {r['bed_contact_mm2']:6d} mm2"
+              f"{' *' if r['brim'] else ''}{'' if r['cg_over_contact'] else '  CG OUTSIDE CONTACT'}{bed}")
+    return report
+
+
+def compare_with_previous(report):
+    """Byte-compare every STL with the previous release, so nobody reprints an unchanged part."""
+    olds = sorted((p for p in (HERE / "versions").iterdir() if p.is_dir() and p.name != P.VERSION),
+                  key=lambda p: int(p.name[1:]))
+    if not olds:
+        return None
+    prev = olds[-1]
+    same, changed, new = [], [], []
+    for f in sorted((RELEASE / "stl").glob("*.stl")):
+        o = prev / "stl" / f.name
+        (new if not o.exists() else same if o.read_bytes() == f.read_bytes() else changed).append(f.stem)
+    removed = sorted(o.stem for o in (prev / "stl").glob("*.stl") if not (RELEASE / "stl" / o.name).exists())
+    print(f"\nCompared with {prev.name}: {len(same)} unchanged, {len(changed)} changed, {len(new)} new, "
+          f"{len(removed)} removed")
+    return dict(previous=prev.name, unchanged=same, changed=changed, new=new, removed=removed)
 
 
 # ------------------------------------------------------------------ assembly
@@ -115,9 +138,11 @@ def assembly(p_mm=RENDER_POSE):
             add(f"bearing_base_{side}_{int(z)}", "steel", place(P.bearing_608(z), 0, a))
         if side == "right":
             add("sector_right", "print", place(P.sector("right"), q[1], a))
+            add("stop_screw_right", "steel", place(P.stop_screw("right"), q[1], a))
             add("cable_sector_right", "cable", place(P.cable_on_sector(q[1]), 0, a))
         else:
             add("sector_left", "print", place(P.sector("left"), q[0] - 180, a))
+            add("stop_screw_left", "steel", place(P.stop_screw("left"), q[0] - 180, a))
             add("cable_sector_left", "cable",
                 place(P.cable_on_sector(180 - q[0]).mirror([1, 0, 0]), 0, a))
         add_link(add, f"link_proximal_{side}", P.link_proximal(), q[i], a)
@@ -131,6 +156,7 @@ def assembly(p_mm=RENDER_POSE):
             add(f"bearing_elbow_{side}_{int(z)}", "steel", place(P.bearing_608(z), 0, B[i]))
         lev = P.LEV_B if side == "left" else P.LEV_C
         add(f"elbow_pin_{side}", "print2", place(P.elbow_pin(lev), phi[i], B[i]))
+        add(f"pin_washer_{side}", "print", place(P.pin_washer(P.LEV_A["top"]), 0, B[i]))
         add(f"bolt_elbow_{side}", "steel",
             place(P.bolt_m8(lev["top"], lev["top"] - P.M8_HEAD_H - P.LEV_A["floor"] + 9), 0, B[i]))
         add_link(add, f"link_distal_{side}", P.link_distal(lev), phi[i], B[i])
@@ -139,6 +165,7 @@ def assembly(p_mm=RENDER_POSE):
     for z in (P.LEV_B["floor"], P.LEV_B["top"] - P.BRG_W):
         add(f"bearing_end_{int(z)}", "steel", place(P.bearing_608(z), 0, Pm))
     add("end_pin", "print2", place(P.end_pin(), phi[1], Pm))
+    add("pin_washer_end", "print", place(P.pin_washer(P.LEV_B["top"]), 0, Pm))
     add("caster_leg", "print", place(P.caster_leg(), phi[0], Pm))
     add("ball_unit", "steel", place(P.ball_unit(), 0, Pm))
     add("handle_grip", "handle", place(P.handle_grip(), 0, Pm))
@@ -336,7 +363,7 @@ def interference_check(items):
 
 def link_stiffness():
     """Rough bending estimate of the printed proximal link under the full joint torque."""
-    E_petg, E_alu = 2000.0, 69000.0            # MPa
+    E_petg, E_alu = 3300.0, 69000.0            # MPa (printed part: typical PLA)
     tau = 4.5e3                                # N*mm, joint torque for 10 N at the handle
     L = P.L1
     F = tau / L
@@ -347,7 +374,7 @@ def link_stiffness():
     defl_print = float(np.sum(F * (L - xs) ** 2 / (E_petg * I)) * (xs[1] - xs[0]))
     I_alu = 0.7e4                              # mm^4, 2020 T-slot profile (typical catalogue value)
     defl_alu = F * L ** 3 / (3 * E_alu * I_alu)
-    print(f"  proximal link in plane at full joint torque: printed PETG ~{defl_print:.1f} mm at the elbow, "
+    print(f"  proximal link in plane at full joint torque: printed PLA ~{defl_print:.1f} mm at the elbow, "
           f"20x20 aluminium profile ~{defl_alu:.1f} mm (estimates)")
 
 
@@ -379,7 +406,10 @@ def drill_template(path: Path):
 
 
 def main():
-    export_printables()
+    results = dict(version=P.VERSION, material=P.MATERIAL,
+                   note="Model checks only. Nothing here has been test printed.")
+    results["parts"] = export_printables()
+    results["files_vs_previous"] = compare_with_previous(results["parts"])
     items, (q, B, Pm, phi) = assembly()
     build = HERE / "build"
     shutil.rmtree(build, ignore_errors=True)
@@ -399,6 +429,38 @@ def main():
     clearance_checks()
     bolt_report()
     interference_check(items)
+
+    sw = C.sweep_workspace(assembly)
+    results["sweep_workspace"] = sw
+    print(f"\nWorkspace sweep, {sw['poses']} handle positions incl. edges and corners: "
+          f"{len(sw['collisions'])} colliding pairs")
+    for k, v in sw["collisions"].items():
+        print(f"  {k}: {v['mm3']} mm3 at handle {v['handle_mm']}")
+    sj = C.sweep_base_joint()
+    results["sweep_base_joint"] = sj
+    print(f"Base joint sweep, {sj['poses']} angles over {sj['range_deg']} deg: "
+          f"{len(sj['collisions'])} colliding pairs")
+    for k, v in sj["collisions"].items():
+        print(f"  {k}: {v['mm3']} mm3 at q = {v['q_deg']} deg")
+    results["must_collide"] = C.must_collide()
+    print("Things that must be blocked:")
+    for r in results["must_collide"]:
+        print(f"  {'ok  ' if r['blocked'] else 'OPEN'}  {r['test']}: {r['note']}")
+    results["stress"] = C.stress_report()
+    print("Rough stress in loaded printed features (PLA):")
+    for r in results["stress"]:
+        print(f"  {r['feature']}: {r['stress_MPa']} MPa vs {r['allowable_MPa']} MPa {r['direction']}, "
+              f"x{r['safety_factor']}  [{r['load']}]")
+
+    (RELEASE / "checks.json").write_text(json.dumps(results, indent=1, ensure_ascii=False))
+    src = RELEASE / "src"
+    src.mkdir(exist_ok=True)
+    for f in ("parts.py", "build.py", "checks.py", "drawings.py", "render_blender.py"):
+        shutil.copy(HERE / f, src / f)
+    shutil.copy(HERE / "base_plate_drill.svg", RELEASE / "base_plate_drill.svg")
+    zp = RELEASE / f"{P.VERSION}_stl"
+    zp.with_suffix(".zip").unlink(missing_ok=True)
+    shutil.make_archive(str(zp), "zip", RELEASE / "stl")
 
 
 if __name__ == "__main__":
