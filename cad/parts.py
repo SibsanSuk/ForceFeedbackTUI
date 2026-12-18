@@ -76,7 +76,15 @@ MOTOR_WORLD_ANGLE = -90.0           # motors sit straight behind the joints
 
 # ---------------------------------------------------------------- heights (z, world)
 TOWER_H = 80.0                       # bearing tower and motor tower top
-SECTOR_Z0, SECTOR_T = 85.0, 6.0      # sector plate
+SECTOR_Z0, SECTOR_T = 87.0, 6.0      # sector plate
+# Cable track on the sector rim. The wraps on the drum travel along its axis by one cable
+# diameter per turn, so the cable lies on the rim as a shallow helix and needs a wide flat
+# track, not a narrow groove: (4 wraps + ~7 drum turns of travel) x 0.5 mm = 6.6 mm.
+RIM_H = 10.0                         # height of the rim band
+RIM_LIP, RIM_LIP_T = 0.6, 1.0        # guard lips at the top and bottom of the band
+TRACK_Z = (SECTOR_Z0 + RIM_LIP_T, SECTOR_Z0 + RIM_H - RIM_LIP_T)
+DRUM_NECK_R = 6.2                    # drum radius where the lips pass
+DRUM_FLANGE_R = 9.0
 SLEEVE_WALL, SLEEVE_FLOOR, SLEEVE_ROOF = 5.0, 5.0, 4.0
 SLEEVE_IN = TUBE + TUBE_CLEAR        # 20.6
 SLEEVE_LEN = 74.0                    # tube engagement
@@ -234,13 +242,23 @@ def shaft_spacer() -> Manifold:
 
 
 def drum() -> Manifold:
-    """Capstan drum on the 5 mm motor shaft, 14 mm like round-bar stock. Wrap the cable 4 turns.
-    Two M3 set screws at 90 deg sit below the cable zone: file two flats on the shaft."""
-    z0, z1 = TOWER_H + 0.8, TOWER_H - 5.0 + M775_SHAFT_L
-    s = cyl(DRUM_R, z0, z1)
-    cut = cyl(M775_SHAFT_D / 2 + 0.05, z0 - 1, z1 + 1)
+    """Capstan drum on the 5 mm motor shaft. From the bottom: a collar with two M3 set
+    screws at 90 deg (file two flats on the shaft), a neck where the lower rim lip passes,
+    the 14 mm cable zone (wrap 4 turns), a second neck and a cone-shaped top flange.
+    The collar and the flange keep slack wraps from dropping off the drum."""
+    z0 = TOWER_H + 0.8
+    collar_top = SECTOR_Z0 - 2.0
+    zone0, zone1 = TRACK_Z[0] + 0.2, TRACK_Z[1] - 0.2
+    neck_top = SECTOR_Z0 + RIM_H + 0.4
+    cone_h = DRUM_FLANGE_R - 0.4 - DRUM_NECK_R
+    s = cyl(DRUM_FLANGE_R, z0, collar_top)
+    s += cyl(DRUM_NECK_R, collar_top, neck_top)
+    s += cyl(DRUM_R, zone0, zone1)
+    s += Manifold.cylinder(cone_h, DRUM_NECK_R, DRUM_NECK_R + cone_h, SEG).translate([0, 0, neck_top])
+    s += cyl(DRUM_NECK_R + cone_h, neck_top + cone_h, neck_top + cone_h + 0.6)
+    cut = cyl(M775_SHAFT_D / 2 + 0.05, z0 - 1, neck_top + cone_h + 2)
     for ang in (0, 90):
-        cut += hcyl(1.25, 10, "x", (DRUM_R / 2 + 1, 0, z0 + 1.9)).rotate([0, 0, ang])
+        cut += hcyl(1.25, 10, "x", (6.0, 0, z0 + 2.1)).rotate([0, 0, ang])
     return s - cut
 
 
@@ -264,13 +282,18 @@ def sector(side: str = "right") -> Manifold:
     s += Manifold.hull(cyl(30, z0, z1) + box(60, SLEEVE_START + SLEEVE_LEN, -w, w, z0, z1))   # arm
     # ribs: one along the rim, radial ones between the lightening holes and on both edges
     rib_h = 6.0
-    s += pie(SECTOR_R - 6, a0, a1, z1, z1 + rib_h, r_in=SECTOR_R - 11)
+    # rim band: a wide flat cable track with a guard lip above and below
+    s += pie(SECTOR_R, a0, a1, z0, z0 + RIM_H, r_in=SECTOR_R - 8)
+    for zl in (z0, z0 + RIM_H - RIM_LIP_T):
+        s += pie(SECTOR_R + RIM_LIP, a0, a1, zl, zl + RIM_LIP_T, r_in=SECTOR_R - 1)
     for ang in (a0 + 2, mid - 43.5, mid - 14.5, mid + 14.5, mid + 43.5, a1 - 2):
-        s += box(15, SECTOR_R - 9, -2, 2, z1, z1 + rib_h).rotate([0, 0, ang])
-    # cable anchors: ears just past each arc end, inside the rim so they never reach the drum
+        s += box(15, SECTOR_R - 7, -2, 2, z1, z1 + rib_h).rotate([0, 0, ang])
+    # cable anchors: a post just past each arc end, inside the rim so it never reaches the
+    # drum. The post is bare on the rim side over its whole height, so the cable can arrive
+    # at any height of the track and be wound up the post to the screw.
     anchors = [polar(SECTOR_R - 17, a0 - 9), polar(SECTOR_R - 17, a1 + 9)]
     for (ax, ay), a in zip(anchors, (a0, a1)):
-        s += Manifold.hull(cyl(9, z0, z1, ax, ay) + cyl(6, z0, z1, *polar(SECTOR_R - 32, a)))
+        s += Manifold.hull(cyl(6, z0, z1, ax, ay) + cyl(6, z0, z1, *polar(SECTOR_R - 32, a)))
         s += cyl(6, z1, z1 + 10, ax, ay)
     s += cyl(HUB_D / 2, z0, z0 + 16)
     sl, sl_cut = sleeve(+1, LEV_A, floor_z=z0)
@@ -511,7 +534,7 @@ def cable_on_sector(q_link_deg: float) -> Manifold:
     """Cable along the rim from both arc ends to the drum, in the joint frame (right side,
     link along q_link_deg). Drawn thicker than real so it shows in the render."""
     a0, a1 = _arc_limits_right()
-    zc = SECTOR_Z0 + SECTOR_T / 2
+    zc = sum(TRACK_Z) / 2
     contact = MOTOR_WORLD_ANGLE - q_link_deg
     r = SECTOR_R + CABLE_D / 2
     parts = Manifold()
@@ -524,7 +547,7 @@ def cable_on_sector(q_link_deg: float) -> Manifold:
 
 
 def cable_on_drum() -> Manifold:
-    zc = SECTOR_Z0 + SECTOR_T / 2
+    zc = sum(TRACK_Z) / 2
     m = Manifold()
     for k in range(4):
         z = zc - 1.8 + k * 1.2
