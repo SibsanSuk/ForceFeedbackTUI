@@ -20,6 +20,8 @@ MM = 0.001
 MATERIALS = {               # base colour, metallic, roughness
     "print": ((0.93, 0.42, 0.10, 1), 0.0, 0.45),    # orange PLA/PETG
     "print2": ((0.12, 0.45, 0.80, 1), 0.0, 0.45),   # blue PLA/PETG (small printed parts)
+    "print3": ((0.20, 0.22, 0.25, 1), 0.0, 0.50),   # dark grey: printed link segments
+    "print4": ((0.45, 0.48, 0.52, 1), 0.0, 0.50),   # lighter grey: the next segment
     "alu": ((0.80, 0.81, 0.83, 1), 1.0, 0.30),
     "steel": ((0.60, 0.61, 0.63, 1), 1.0, 0.25),
     "motor": ((0.70, 0.70, 0.72, 1), 1.0, 0.35),
@@ -165,6 +167,23 @@ def leader_line(p0, p1, width=0.00025):
     cu.materials.append(m)
 
 
+def draw_leaders(objs, cam, size):
+    """Leader line + label for every entry that has one: [[point], [label position]] in mm."""
+    right = cam.rotation_euler.to_matrix() @ Vector((1, 0, 0))   # matrix_world is not updated yet
+    for ob, e in objs:
+        if not e.get("leader"):
+            continue
+        p0, p1 = (Vector(v) * MM for v in e["leader"])
+        to_right = (p1 - p0).dot(right) >= 0
+        leader_line(p0, p1 - right * (0.4 * size if to_right else -0.4 * size), width=size * 0.05)
+        label(e["name"], p1, cam, size=size, align="LEFT" if to_right else "RIGHT")
+
+
+def clear_labels():
+    for ob in [o for o in bpy.context.scene.objects if o.name.startswith(("lbl_", "leader"))]:
+        bpy.data.objects.remove(ob)
+
+
 def main():
     man = json.loads((BUILD / "manifest.json").read_text())
     reset()
@@ -205,35 +224,20 @@ def main():
     remove_camera()
     bpy.ops.wm.save_as_mainfile(filepath=str(BUILD / "assembly.blend"))
 
-    # ---------------- exploded base joint
+    # ---------------- exploded base joint, seen from the +x side
     asm.hide_render = True
     exp, objs = import_scene(man["scenes"]["exploded_joint"], mats, "exploded")
-    cam = camera((-0.07, 0.0, 0.07), (0.25, -1.0, 0.3), 1.05, lens=45)
-    for ob, e in objs:
-        if not e["label"]:
-            continue
-        lo, hi = Vector(e["bbox"][0]) * MM, Vector(e["bbox"][1]) * MM
-        zc = (lo.z + hi.z) / 2
-        if e["label"] == "R":
-            label(e["name"], Vector((hi.x + 0.015, lo.y, zc)), cam)
-        else:
-            label(e["name"], Vector((lo.x - 0.015, lo.y, zc)), cam, align="RIGHT")
+    cam = camera((0.0, -0.028, 0.082), tuple(man["exploded_view_dir"]), 2.0, ortho=0.86)
+    draw_leaders(objs, cam, 0.015)
     render(OUT / "exploded_base_joint.jpg")
-    for ob in [o for o in bpy.context.scene.objects if o.name.startswith(("lbl_", "leader"))]:
-        bpy.data.objects.remove(ob)
+    clear_labels()
     remove_camera()
 
     # ---------------- cutaway: where the encoder sits
     exp.hide_render = True
     cut, objs = import_scene(man["scenes"]["cutaway_encoder"], mats, "cutaway")
-    cam = camera((0.035, 0.0, 0.045), (0, -1, 0), 1.0, ortho=0.21)
-    for ob, e in objs:
-        if not e.get("leader"):
-            continue
-        (px, pz), (lx, lz) = e["leader"]
-        y = -0.001
-        leader_line((px * MM, y, pz * MM), ((lx - 2) * MM, y, lz * MM))
-        label(e["name"], Vector((lx * MM, y, lz * MM)), cam, size=0.0042)
+    cam = camera((0.04, 0.0, 0.047), (0, -1, 0), 1.0, ortho=0.215)
+    draw_leaders(objs, cam, 0.0042)
     render(OUT / "encoder_cutaway.jpg")
 
 

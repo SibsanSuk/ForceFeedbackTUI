@@ -6,7 +6,7 @@ Outputs
   stl/<part>.stl           printable parts, in print orientation, sitting on z = 0
   build/assembly/*.stl     every part placed in the world frame (for render_blender.py)
   build/manifest.json      which file is which part, its material and its scene
-  base_plate_drill.svg     1:1 hole layout for the 540 x 320 mm plywood plate
+  base_plate_drill.svg     1:1 hole layout for the 540 x 320 mm board
 Then prints the checks: print-bed size of each part, link clearances over the whole
 workspace, cable travel on the sector and the bolt lengths to buy.
 """
@@ -30,9 +30,6 @@ from fivebar import FiveBar  # noqa: E402
 FB = FiveBar(P.L1 / 1000, P.L2 / 1000, P.BASE_D / 1000)
 A = {"left": np.array([-P.BASE_D / 2, 0.0]), "right": np.array([P.BASE_D / 2, 0.0])}
 RENDER_POSE = (0.0, 600.0)     # handle at the workspace centre [mm]
-
-# parts that print better upside down
-FLIP_FOR_PRINT = {"caster_leg"}
 
 
 def to_trimesh(m) -> trimesh.Trimesh:
@@ -61,9 +58,11 @@ def export_printables():
     out = HERE / "stl"
     out.mkdir(exist_ok=True)
     rows = []
-    for name, (fn, qty) in P.PRINTED.items():
+    for old in out.glob("*.stl"):
+        old.unlink()
+    for name, (fn, qty, flip) in P.PRINTED.items():
         m = fn()
-        if name in FLIP_FOR_PRINT:
+        if flip:
             m = m.rotate([180, 0, 0])
         tm = to_trimesh(m)
         tm.apply_translation(-tm.bounds[0] * [0, 0, 1] - [*tm.bounds.mean(axis=0)[:2], 0])
@@ -73,13 +72,28 @@ def export_printables():
         rows.append((name, qty, ext, tm.volume / 1000))
     print("\nPrinted parts (bed footprint x by y, height, volume):")
     for name, qty, ext, vol in rows:
-        flag = "  <-- needs a 256 mm bed" if max(ext[:2]) > 220 else ""
+        flag = ""
+        if max(ext[:2]) > 220:                      # does it fit a 220 mm bed turned 45 degrees?
+            flag = ("  <-- place diagonally on a 220 mm bed" if (ext[0] + ext[1]) / 2 ** 0.5 <= 215
+                    else "  <-- needs a 256 mm bed")
         print(f"  {name:16s} x{qty}  {ext[0]:6.1f} x {ext[1]:6.1f} mm, h {ext[2]:5.1f} mm, "
               f"{vol:6.1f} cm3{flag}")
     return rows
 
 
 # ------------------------------------------------------------------ assembly
+LINK_MATS = ("print3", "print4", "print3")
+
+
+def add_link(add, name, segs, angle, xy):
+    for k, seg in enumerate(segs):
+        add(f"{name}_{'abc'[k]}", LINK_MATS[k], place(seg, angle, xy))
+
+
+def enc_board():
+    return P.board(P.ENC_BOARD, P.ENC_BOARD, P.ENC_BOARD_T, P.SHAFT_BOTTOM_Z - 6 - 1.5 - P.ENC_BOARD_T)
+
+
 def assembly(p_mm=RENDER_POSE):
     """List of (name, material, Manifold) in the world frame."""
     q, B, Pm, phi = pose(p_mm)
@@ -88,13 +102,12 @@ def assembly(p_mm=RENDER_POSE):
     def add(name, mat, m):
         items.append((name, mat, m))
 
-    add("base_plate", "plywood", P.base_plate())
+    add("base_board", "plywood", P.base_plate())
     for i, side in enumerate(("left", "right")):
         a = A[side]
-        add(f"bearing_tower_{side}", "print", place(P.bearing_tower(), 0, a))
+        add(f"joint_base_{side}", "print", place(P.joint_base(), 0, a))
         add(f"encoder_mount_{side}", "print2", place(P.encoder_mount(), 0, a))
-        add(f"mt6701_{side}", "pcb", place(P.board(P.ENC_BOARD, P.ENC_BOARD, P.ENC_BOARD_T,
-                                                    P.SHAFT_BOTTOM_Z - 6 - 1.5 - P.ENC_BOARD_T), 0, a))
+        add(f"mt6701_{side}", "pcb", place(enc_board(), 0, a))
         add(f"magnet_holder_{side}", "print2", place(P.magnet_holder(), 0, a))
         add(f"shaft_{side}", "steel", place(P.shaft_base(), 0, a))
         add(f"shaft_spacer_{side}", "print2", place(P.shaft_spacer(), 0, a))
@@ -107,9 +120,8 @@ def assembly(p_mm=RENDER_POSE):
             add("sector_left", "print", place(P.sector("left"), q[0] - 180, a))
             add("cable_sector_left", "cable",
                 place(P.cable_on_sector(180 - q[0]).mirror([1, 0, 0]), 0, a))
-        add(f"tube_proximal_{side}", "alu", place(P.tube(P.L1 - 2 * P.TUBE_START, P.LEV_A), q[i], a))
+        add_link(add, f"link_proximal_{side}", P.link_proximal(), q[i], a)
         mxy = a + P.CAPSTAN_C * np.array([0, -1])
-        add(f"motor_tower_{side}", "print", place(P.motor_tower(), 0, mxy))
         add(f"motor_775_{side}", "motor", place(P.motor_775(), 0, mxy))
         add(f"drum_{side}", "print2", place(P.drum(), 0, mxy))
         add(f"cable_drum_{side}", "cable", place(P.cable_on_drum(), 0, mxy))
@@ -121,7 +133,7 @@ def assembly(p_mm=RENDER_POSE):
         add(f"elbow_pin_{side}", "print2", place(P.elbow_pin(lev), phi[i], B[i]))
         add(f"bolt_elbow_{side}", "steel",
             place(P.bolt_m8(lev["top"], lev["top"] - P.M8_HEAD_H - P.LEV_A["floor"] + 9), 0, B[i]))
-        add(f"tube_distal_{side}", "alu", place(P.tube(P.L2 - 2 * P.TUBE_START, lev), phi[i], B[i]))
+        add_link(add, f"link_distal_{side}", P.link_distal(lev), phi[i], B[i])
     # handle joint
     add("end_bearing", "print", place(P.end_bearing(), phi[0], Pm))
     for z in (P.LEV_B["floor"], P.LEV_B["top"] - P.BRG_W):
@@ -129,79 +141,95 @@ def assembly(p_mm=RENDER_POSE):
     add("end_pin", "print2", place(P.end_pin(), phi[1], Pm))
     add("caster_leg", "print", place(P.caster_leg(), phi[0], Pm))
     add("ball_unit", "steel", place(P.ball_unit(), 0, Pm))
-    add("handle", "handle", place(P.handle(), 0, Pm))
-    # electronics, placeholders on the back of the plate
-    add("bts7960_left", "pcb", place(P.board(50, 50, 40), 0, (-60, -205)))
-    add("bts7960_right", "pcb", place(P.board(50, 50, 40), 0, (60, -205)))
-    add("esp32", "pcb2", place(P.board(55, 28, 12), 0, (0, -150)))
-    add("e_stop", "estop", place(P.cyl(20, 0, 30) + P.cyl(14, 30, 45), 0, (230, -215)))
+    add("handle_grip", "handle", place(P.handle_grip(), 0, Pm))
+    # electronics, placeholders between the two bases
+    add("bts7960_left", "pcb", place(P.board(50, 50, 40), 0, (-60, -120)))
+    add("bts7960_right", "pcb", place(P.board(50, 50, 40), 0, (60, -120)))
+    add("esp32", "pcb2", place(P.board(55, 28, 12), 0, (0, -40)))
+    add("e_stop", "estop", place(P.cyl(20, 0, 30) + P.cyl(14, 30, 45), 0, (0, -215)))
     return items, (q, B, Pm, phi)
 
 
+EXPLODED_VIEW_DIR = np.array([1.0, -0.12, 0.22])      # from the scene towards the camera
+
+
 def exploded_joint():
-    """Right base joint (stack at x = 0) and its motor (stack at x = -170), pulled apart
-    along z. The 4th field is the z offset, the 5th which side the label goes."""
+    """Right base joint pulled apart along z, seen from the +x side: joint stack on the
+    right (y = 0), motor stack on the left (y = -CAPSTAN_C).
+    4th field: (point on the part, label position) as (x, y, z) in mm, or None.
+    Leader points are given in the x = 0 plane and then moved towards the camera, which
+    keeps them at the same place in the picture but in front of every part."""
     a = (0.0, 0.0)
-    m = (-170.0, 0.0)
-    q = 40.0
-    qx, qy = math.cos(math.radians(q)), math.sin(math.radians(q))
+    C = P.CAPSTAN_C
+    m = (0.0, -C)
+    q = sum(P.Q_RIGHT) / 2
+    RY, LY = 150.0, -(C + 60)
+    front = EXPLODED_VIEW_DIR / np.linalg.norm(EXPLODED_VIEW_DIR) * 300.0
+
+    def pt(y, z):
+        return tuple(float(v) for v in np.array([0.0, y, z]) + front)
+
+    def R(z, y=20.0):
+        return (pt(y, z), pt(RY, z))
+
+    def L(z, y=-C - 25):
+        return (pt(y, z), pt(LY, z))
+
+    link_a = place(P.link_proximal()[0], q, a)
     items = [
-        ("encoder_mount", "print2", place(P.encoder_mount(), 0, a), -150, "R"),
-        ("MT6701 board", "pcb", place(P.board(P.ENC_BOARD, P.ENC_BOARD, P.ENC_BOARD_T,
-                                              P.SHAFT_BOTTOM_Z - 6 - 1.5 - P.ENC_BOARD_T), 0, a), -125, "R"),
-        ("magnet_holder + magnet", "print2", place(P.magnet_holder(), 0, a), -95, "R"),
-        ("608 bearing (lower)", "steel", place(P.bearing_608(28.0), 0, a), -70, "R"),
-        ("bearing_tower", "print", place(P.bearing_tower(), 0, a), 0, "R"),
-        ("608 bearing (top)", "steel", place(P.bearing_608(P.TOWER_H - P.BRG_W), 0, a), 30, "R"),
-        ("shaft_spacer", "print2", place(P.shaft_spacer(), 0, a), 50, "R"),
-        ("sector_right", "print", place(P.sector("right"), q, a), 85, "R"),
-        ("8 mm shaft", "steel", place(P.shaft_base(), 0, a), 200, "R"),
-        ("20x20 tube", "alu", place(P.tube(160, P.LEV_A), q, a).translate([60 * qx, 60 * qy, 0]), 130, "R"),
-        ("motor_tower", "print", place(P.motor_tower(), 0, m), 0, "L"),
-        ("RS-775 motor", "motor", place(P.motor_775(), 0, m), -120, "L"),
-        ("drum", "print2", place(P.drum(), 0, m), 45, "L"),
-        ("cable (4 turns)", "cable", place(P.cable_on_drum(), 0, m), 45, None),
+        ("encoder_mount", "print2", place(P.encoder_mount(), 0, a), -150, R(-148)),
+        ("MT6701 board", "pcb", place(enc_board(), 0, a), -125, R(-120)),
+        ("magnet_holder + magnet", "print2", place(P.magnet_holder(), 0, a), -105, R(-88)),
+        ("608 bearing (lower)", "steel", place(P.bearing_608(28.0), 0, a), -80, R(-48)),
+        ("joint_base", "print", place(P.joint_base(), 0, a), 0, R(40, 50)),
+        ("608 bearing (top)", "steel", place(P.bearing_608(P.TOWER_H - P.BRG_W), 0, a), 30, R(107)),
+        ("shaft_spacer", "print2", place(P.shaft_spacer(), 0, a), 50, R(132)),
+        ("sector_right + link socket", "print", place(P.sector("right"), q, a), 85, R(176, 60)),
+        ("link_proximal_a", "print3", link_a, 125, R(226, 110)),
+        ("8 mm shaft", "steel", place(P.shaft_base(), 0, a), 215, R(280, 8)),
+        ("RS-775 motor (from below)", "motor", place(P.motor_775(), 0, m), -130, L(-90)),
+        ("drum 14 mm", "print2", place(P.drum(), 0, m), 45, L(131, -C - 10)),
+        ("cable, 4 turns", "cable", place(P.cable_on_drum(), 0, m), 45, None),
     ]
-    return [(n, mat, mm.translate([0, 0, dz]), side) for n, mat, mm, dz, side in items]
+    return [(n, mat, mm.translate([0, 0, dz]), lead) for n, mat, mm, dz, lead in items]
 
 
 def cutaway_encoder():
     """Right base joint cut in half at y = 0, seen from the front, to show where the encoder
-    sits. 4th field: (point on the part, label position) as (x, z) in mm."""
+    sits. 4th field: (point on the part, label position) as (x, y, z) in mm."""
     keep = lambda m: m.trim_by_plane([0, 1, 0], 0)      # keeps y >= 0
     z_mag = P.SHAFT_BOTTOM_Z - 6.0
     chip_top = z_mag - 1.5
-    items = [
-        ("plate", "plywood", P.box(-60, 70, 0, 60, -P.PLATE_T, 0), None),
-        ("encoder_mount", "print2", keep(P.encoder_mount()), ((13, 2.0), (60, -6))),
-        ("MT6701 board (1.5 mm air gap)", "pcb",
-         keep(P.board(P.ENC_BOARD, P.ENC_BOARD, P.ENC_BOARD_T, chip_top - P.ENC_BOARD_T)), ((7, chip_top - 0.8), (60, 3))),
+    Y = -1.0
+
+    def lead(px, pz, lz):
+        return ((px, Y, pz), (62.0, Y, lz))
+
+    return [
+        ("board", "plywood", P.box(-60, 75, 0, 60, -P.PLATE_T, 0), None),
+        ("encoder_mount", "print2", keep(P.encoder_mount()), lead(13, 2.0, -6)),
+        ("MT6701 board (1.5 mm air gap)", "pcb", keep(enc_board()), lead(7, chip_top - 0.8, 3)),
         ("magnet 6 x 2.5 (diametric)", "magnet", keep(P.cyl(P.MAGNET_D / 2, z_mag, z_mag + P.MAGNET_H)),
-         ((1.5, z_mag + 1.2), (60, 12))),
-        ("magnet_holder (set screw on shaft)", "print2", keep(P.magnet_holder()), ((6.5, 17), (60, 21))),
-        ("608 bearing (lower)", "steel", keep(P.bearing_608(28.0)), ((9, 31.5), (60, 31.5))),
-        ("8 mm shaft", "steel", keep(P.shaft_base()), ((2, 52), (60, 52))),
-        ("bearing_tower", "print", keep(P.bearing_tower()), ((24, 62), (60, 63))),
-        ("608 bearing (top)", "steel", keep(P.bearing_608(P.TOWER_H - P.BRG_W)), ((9, 76.5), (60, 74))),
-        ("shaft_spacer", "print2", keep(P.shaft_spacer()), ((5, 82.5), (60, 83))),
-        ("sector hub (2 set screws)", "print", keep(P.sector("right").rotate([0, 0, 25])), ((12, 97), (60, 104))),
+         lead(1.5, z_mag + 1.2, 12)),
+        ("magnet_holder (set screw on shaft)", "print2", keep(P.magnet_holder()), lead(6.5, 17, 21)),
+        ("608 bearing (lower)", "steel", keep(P.bearing_608(28.0)), lead(9, 31.5, 31.5)),
+        ("8 mm shaft", "steel", keep(P.shaft_base()), lead(2, 52, 52)),
+        ("joint_base (bearing tower)", "print", keep(P.joint_base()), lead(26, 62, 63)),
+        ("608 bearing (top)", "steel", keep(P.bearing_608(P.TOWER_H - P.BRG_W)), lead(9, 76.5, 74)),
+        ("shaft_spacer", "print2", keep(P.shaft_spacer()), lead(5, 82.5, 83)),
+        ("sector hub (2 set screws, captive nuts)", "print", keep(P.sector("right").rotate([0, 0, 25])),
+         lead(12, 97, 106)),
     ]
-    return items
 
 
 def export_scene(name, items, out_dir):
     files = []
     for k, it in enumerate(items):
         n, mat, m = it[:3]
-        labels = it[3] if len(it) > 3 else None
-        leader = None
-        if isinstance(labels, tuple):
-            leader, labels = labels, "leader"
+        leader = it[3] if len(it) > 3 else None
         fn = f"{name}_{k:02d}.stl"
         to_trimesh(m).export(out_dir / fn)
-        bb = m.bounding_box()
-        files.append(dict(file=fn, name=n, material=mat,
-                          bbox=[list(bb[:3]), list(bb[3:])], label=labels, leader=leader))
+        files.append(dict(file=fn, name=n, material=mat, leader=leader))
     return files
 
 
@@ -231,14 +259,21 @@ def clearance_checks(n=41):
         for x in np.linspace(-side / 2, side / 2, n):
             q, B, Pm, _ = pose((x, y))
             AL, AR = A["left"], A["right"]
+            sector_reach = P.SECTOR_R + 2                       # sector rim and anchor ears
+            w_prox = max(P.LINK_W_PROX)
             checks = {
-                # same height (level A): the two proximal tubes, ends carry a 34 mm housing
-                "proximal L vs proximal R (need > 30)": seg_dist(AL, B[0], AR, B[1]),
-                # right elbow pin boss (z up to level C) vs left distal tube (level B)
+                # same height (level A): the two printed proximal links
+                f"proximal L vs proximal R (need > {w_prox:.0f})": seg_dist(AL, B[0], AR, B[1]),
+                # each proximal link and its elbow vs the other side's sector (same height)
+                f"proximal link vs other sector (need > {sector_reach + w_prox / 2:.0f})":
+                    min(seg_dist(AL, B[0], AR, AR), seg_dist(AR, B[1], AL, AL)),
+                # right elbow pin boss (z up to level C) vs left distal link (level B)
                 "right elbow pin vs left distal (need > 29)": seg_dist(B[1], B[1], B[0], Pm),
-                # caster leg (z 10..116) vs the proximal tubes (level A)
-                "caster leg vs proximal tubes (need > 31)": min(seg_dist(Pm, Pm, AL, B[0]),
-                                                                  seg_dist(Pm, Pm, AR, B[1])),
+                # caster leg (z 10..116) vs the proximal links and the sectors (level A)
+                f"caster leg vs proximal links (need > {20 + w_prox / 2:.0f})":
+                    min(seg_dist(Pm, Pm, AL, B[0]), seg_dist(Pm, Pm, AR, B[1])),
+                f"caster leg vs sectors (need > {sector_reach + 20:.0f})":
+                    min(np.linalg.norm(Pm - AL), np.linalg.norm(Pm - AR)),
                 # left distal sleeve at the handle joint vs right distal sleeve: different levels
                 "distal angle at handle [deg] (singular near 0/180)":
                     math.degrees(FB.distal_angle(np.radians(q))),
@@ -268,23 +303,61 @@ def bolt_report():
     elbow_l = P.LEV_B["top"] - P.M8_HEAD_H - P.LEV_A["floor"] + 9
     elbow_r = P.LEV_C["top"] - P.M8_HEAD_H - P.LEV_A["floor"] + 9
     end = P.LEV_C["top"] + 4 - P.LEV_B["floor"] + 9
-    print("\nM8 bolts (shank length incl. washer + nut): "
-          f"left elbow {elbow_l:.0f} -> M8x60/65, right elbow {elbow_r:.0f} -> M8x90, "
-          f"handle joint {end:.0f} -> M8x70 (head inside the handle socket)")
+    def std(length):                         # next common bolt length
+        return next(x for x in (50, 55, 60, 65, 70, 75, 80, 90, 100, 110, 120) if x >= length)
+    print("\nM8 bolts (needed length incl. washer + nut -> buy): "
+          f"left elbow {elbow_l:.0f} -> M8x{std(elbow_l)}, right elbow {elbow_r:.0f} -> M8x{std(elbow_r)}, "
+          f"handle joint {end:.0f} -> M8x{std(end)} (head inside the handle socket)")
     print(f"Base shafts: 8 mm rod {P.SECTOR_Z0 + 16 - P.SHAFT_BOTTOM_Z:.0f} mm long x2")
-    print(f"Tubes 20x20: proximal {P.L1 - 2 * P.TUBE_START:.0f} mm x2, distal {P.L2 - 2 * P.TUBE_START:.0f} mm x2")
+    print(f"Optional 20x20 aluminium profile instead of printed links: proximal {P.L1 - 2 * P.TUBE_START:.0f} mm x2, "
+          f"distal {P.L2 - 2 * P.TUBE_START:.0f} mm x2, drill 4.5 mm holes "
+          f"{P.SLEEVE_BOLTS[0] - P.TUBE_START:.0f} and {P.SLEEVE_BOLTS[1] - P.TUBE_START:.0f} mm from each end")
+    link_stiffness()
+
+
+def interference_check(items):
+    """Volume shared by any two parts of the assembly. Press fits and cables are skipped."""
+    skip = ("cable", "bearing", "bts7960", "esp32", "e_stop")
+    solids = [(n, m, m.bounding_box()) for n, _, m in items if not n.startswith(skip)]
+    bad = []
+    for i, (na, ma, ba) in enumerate(solids):
+        for nb, mb, bb in solids[i + 1:]:
+            if any(ba[k] > bb[k + 3] or bb[k] > ba[k + 3] for k in range(3)):
+                continue
+            v = (ma ^ mb).volume()
+            if v > 2.0:
+                bad.append((v, na, nb))
+    print("\nInterference between parts of the assembly (shared volume > 2 mm3):")
+    if not bad:
+        print("  none")
+    for v, na, nb in sorted(bad, reverse=True):
+        print(f"  {na} x {nb}: {v:.0f} mm3")
+
+
+def link_stiffness():
+    """Rough bending estimate of the printed proximal link under the full joint torque."""
+    E_petg, E_alu = 2000.0, 69000.0            # MPa
+    tau = 4.5e3                                # N*mm, joint torque for 10 N at the handle
+    L = P.L1
+    F = tau / L
+    # numerical integration along the taper; 0.6 = 5 walls + 40 % infill compared with solid
+    xs = np.linspace(0, L, 400)
+    w = np.interp(xs, [0, 100, L - 100, L], [P.TUBE + 2 * P.SLEEVE_WALL, P.LINK_W_PROX[0], P.LINK_W_PROX[1], P.TUBE + 2 * P.SLEEVE_WALL])
+    I = P.TUBE * w ** 3 / 12 * 0.6
+    defl_print = float(np.sum(F * (L - xs) ** 2 / (E_petg * I)) * (xs[1] - xs[0]))
+    I_alu = 0.7e4                              # mm^4, 2020 T-slot profile (typical catalogue value)
+    defl_alu = F * L ** 3 / (3 * E_alu * I_alu)
+    print(f"  proximal link in plane at full joint torque: printed PETG ~{defl_print:.1f} mm at the elbow, "
+          f"20x20 aluminium profile ~{defl_alu:.1f} mm (estimates)")
 
 
 def drill_template(path: Path):
     """1:1 SVG of the plate with every hole, for printing on A3 sheets or for a CNC shop."""
-    w, y0, y1 = 540.0, -250.0, 70.0
+    w, y0, y1 = 540.0, -260.0, 60.0
     holes = []
     for side, a in A.items():
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                holes.append((a[0] + 35 * sx, a[1] + 35 * sy, 5.5, "bearing tower M5"))
-                mx, my = a[0] + 36 * sx, -P.CAPSTAN_C + 25 * sy
-                holes.append((mx, my, 5.5, "motor tower M5 (slot +-5)"))
+        for hx, hy in P.BASE_HOLES:
+            holes.append((a[0] + hx, a[1] + hy, 5.5, "joint_base M5"))
         holes.append((a[0], a[1], 0, "joint axis"))
         holes.append((a[0], -P.CAPSTAN_C, 0, "motor axis"))
     def X(x): return x + w / 2
@@ -296,8 +369,8 @@ def drill_template(path: Path):
         el.append(f'<path d="M{X(x) - 4:.2f} {Y(y):.2f}h8M{X(x):.2f} {Y(y) - 4:.2f}v8" stroke="black" stroke-width="0.2"/>')
     for side, a in A.items():
         el.append(f'<text x="{X(a[0]) + 6:.1f}" y="{Y(a[1]) - 6:.1f}" font-size="5">{side} joint axis</text>')
-        el.append(f'<text x="{X(a[0]) + 6:.1f}" y="{Y(-P.CAPSTAN_C) - 6:.1f}" font-size="5">{side} motor axis (slots, y +-5)</text>')
-    el.append(f'<text x="5" y="{y1 - y0 - 5}" font-size="6">ForceFeedbackTUI base plate 1:1, 540 x 320 x 12 mm plywood. '
+        el.append(f'<text x="{X(a[0]) + 6:.1f}" y="{Y(-P.CAPSTAN_C) - 6:.1f}" font-size="5">{side} motor axis</text>')
+    el.append(f'<text x="5" y="{y1 - y0 - 5}" font-size="6">ForceFeedbackTUI base plate 1:1, 540 x 320 mm, 12 mm plywood or any flat board. '
               f'Joint axes 300 mm apart; motor axes {P.CAPSTAN_C:.1f} mm behind. Holes 5.5 mm. Front edge (workspace side) is at the top.</text>')
     el.append(f'<path d="M10 10h100" stroke="black" stroke-width="0.5"/><text x="10" y="18" font-size="5">100 mm (check the print scale)</text>')
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{y1 - y0}mm" '
@@ -313,6 +386,7 @@ def main():
     (build / "assembly").mkdir(parents=True)
     manifest = {
         "pose": dict(handle_mm=list(Pm), q_deg=list(q), elbows_mm=B.tolist(), distal_deg=phi),
+        "exploded_view_dir": EXPLODED_VIEW_DIR.tolist(),
         "scenes": {
             "assembly": export_scene("asm", items, build / "assembly"),
             "exploded_joint": export_scene("exp", exploded_joint(), build / "assembly"),
@@ -324,6 +398,7 @@ def main():
     capstan_report()
     clearance_checks()
     bolt_report()
+    interference_check(items)
 
 
 if __name__ == "__main__":

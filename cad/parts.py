@@ -1,5 +1,10 @@
 """Parametric parts for the 2-DoF five-bar haptic device, low-cost build:
-RS-775 brushed motor + cable capstan (about 19:1) on each base joint.
+RS-775 brushed motor + cable capstan (about 18:1) on each base joint.
+
+Design rule: everything structural is 3-D printed, and every interface is sized to a
+real stock part so a printed part can be swapped for metal later without touching
+its neighbours (links <-> 20x20 aluminium profile, handle <-> 1 inch PVC pipe,
+drum <-> 14 mm round bar, sector plate thickness <-> 6 mm sheet).
 
 Units: millimetres. World frame: x right, y forward (toward the workspace), z up.
 The top of the base plate is z = 0.
@@ -41,9 +46,13 @@ M775_HOLE_SPACING = 29.0  # two M4 holes on the face
 BRG_OD, BRG_ID, BRG_W = 22.0, 8.0, 7.0
 BRG_POCKET = 22.15    # press fit for PLA/PETG, tune for your printer
 
-# aluminium square tube for the links
-TUBE = 20.0           # 20 x 20 mm, wall 1.5 mm
+# link section: printed links and 20 x 20 aluminium profile (2020 T-slot) fit the same sockets
+TUBE = 20.0
 TUBE_CLEAR = 0.6
+LINK_W_PROX = (60.0, 36.0)   # printed proximal link width at the base end / elbow end
+LINK_W_DIST = (30.0, 30.0)   # printed distal link width
+LAP = 60.0                   # half-lap length between printed link segments
+SEG_MAX = 240.0              # longest printed segment
 
 # cable: braided PE (Dyneema) fishing line, 8-strand, 120 lb class (0.50 mm, ~55 kg)
 CABLE_D = 0.5
@@ -58,9 +67,9 @@ BALL_UNIT_H = 22.0    # table surface to the top of the unit body (VERIFY)
 PLATE_T = 12.0        # plywood base plate
 
 # ---------------------------------------------------------------- capstan
-SECTOR_R = 120.0                    # cable radius on the sector rim
-DRUM_R = 6.0                        # drum radius on the motor shaft
-CAPSTAN_C = SECTOR_R + DRUM_R + CABLE_D   # joint axis to motor axis
+SECTOR_R = 130.0                    # cable radius on the sector rim
+DRUM_R = 7.0                        # drum radius on the motor shaft (14 mm, same as round bar stock)
+CAPSTAN_C = SECTOR_R + DRUM_R + CABLE_D + 0.2   # joint axis to motor axis, 0.2 mm running gap
 RATIO = (SECTOR_R + CABLE_D / 2) / (DRUM_R + CABLE_D / 2)
 ARC_MARGIN = 11.0                   # extra degrees of rim at each end of the travel
 MOTOR_WORLD_ANGLE = -90.0           # motors sit straight behind the joints
@@ -68,10 +77,11 @@ MOTOR_WORLD_ANGLE = -90.0           # motors sit straight behind the joints
 # ---------------------------------------------------------------- heights (z, world)
 TOWER_H = 80.0                       # bearing tower and motor tower top
 SECTOR_Z0, SECTOR_T = 85.0, 6.0      # sector plate
-SLEEVE_WALL, SLEEVE_FLOOR, SLEEVE_ROOF = 3.5, 4.0, 3.5
+SLEEVE_WALL, SLEEVE_FLOOR, SLEEVE_ROOF = 5.0, 5.0, 4.0
 SLEEVE_IN = TUBE + TUBE_CLEAR        # 20.6
 SLEEVE_LEN = 74.0                    # tube engagement
 SLEEVE_START = 14.0                  # distance from joint axis to the sleeve's inner end
+SLEEVE_BOLTS = (35.0, 70.0)          # M4 through-bolts, distance from the joint axis
 TUBE_START = 20.0                    # tube ends this far from each joint axis
 
 
@@ -85,11 +95,11 @@ def level(floor_z: float) -> dict:
 LEV_A = level(SECTOR_Z0 + SECTOR_T - SLEEVE_FLOOR)   # proximal tubes (floor = sector plate)
 LEV_B = level(LEV_A["top"] + 0.9)                      # left distal tube
 LEV_C = level(LEV_B["top"] + 1.0)                      # right distal tube
-HUB_D = 30.0
-BOSS_D = 24.0         # elbow pin boss
+HUB_D = 34.0
+BOSS_D = 28.0         # elbow pin boss
 HOUSING_D = 34.0      # elbow bearing housing
 END_HOUSING_D = 40.0  # handle-joint bearing housing (room for the caster leg screws)
-HANDLE_D = 25.0       # hot-stick stand-in: 25 mm PVC or aluminium tube
+HANDLE_D = 34.0       # hot-stick stand-in: printed grip, same OD as 1 inch PVC pipe (34 mm)
 M8_HEAD_D, M8_HEAD_H = 13.5, 5.5
 
 
@@ -131,36 +141,66 @@ def polar(r, deg):
     return r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg))
 
 
-def sleeve(x0: float, x1: float, lev: dict, floor=True) -> tuple[Manifold, Manifold]:
-    """Rectangular socket for a 20 x 20 tube along x, between x0 and x1.
+def sleeve(direction: int, lev: dict, inner: float = SLEEVE_START, floor_z=None) -> tuple[Manifold, Manifold]:
+    """Socket for a 20 x 20 link end, along +x (direction=1) or -x (direction=-1).
+    It reaches from `inner` to SLEEVE_START + SLEEVE_LEN from the joint axis.
     Returns (solid, cut) so callers can union several solids before cutting."""
     w = SLEEVE_IN / 2 + SLEEVE_WALL
-    lo, hi = min(x0, x1), max(x0, x1)
-    solid = box(lo, hi, -w, w, lev["floor"] if floor else lev["tube"], lev["top"])
-    # the bore runs out through the end farther from the joint axis so the tube slides in
-    out_lo, out_hi = (lo - 1, hi) if abs(lo) > abs(hi) else (lo, hi + 1)
-    cut = box(out_lo, out_hi, -SLEEVE_IN / 2, SLEEVE_IN / 2, lev["tube"], lev["roof"])
-    # two vertical M4 through-bolts
-    for f in (0.3, 0.8):
-        xb = x0 + (x1 - x0) * f
-        cut = cut + cyl(2.2, lev["floor"] - 1, lev["top"] + 1, x=xb)
+    outer = SLEEVE_START + SLEEVE_LEN
+    z0 = lev["floor"] if floor_z is None else floor_z
+    xs = sorted((direction * inner, direction * outer))
+    solid = box(xs[0], xs[1], -w, w, z0, lev["top"])
+    bs = sorted((direction * (TUBE_START - 0.6), direction * (outer + 1)))
+    cut = box(bs[0], bs[1], -SLEEVE_IN / 2, SLEEVE_IN / 2, lev["tube"], lev["roof"])
+    for xb in SLEEVE_BOLTS:                                   # vertical M4 through-bolts
+        cut += cyl(2.2, z0 - 1, lev["top"] + 1, x=direction * xb)
     return solid, cut
 
 
+def nut_slot(radius: float, angle: float, z_screw: float, z_top: float) -> Manifold:
+    """Captive M3 nut + radial screw hole, so a set screw threads into steel, not plastic.
+    The slot is open at z_top; the screw comes in from outside along `angle`."""
+    slot = box(radius - 1.4, radius + 1.4, -2.9, 2.9, z_screw - 3.3, z_top + 1)
+    hole = hcyl(1.7, 40, "x", (20, 0, z_screw))
+    return (slot + hole).rotate([0, 0, angle])
+
+
 # ================================================================ printed parts
-def bearing_tower() -> Manifold:
-    """Holds the base-joint shaft in two 608 bearings. MT6701 sits in the cavity below."""
-    s = box(-45, 45, -45, 45, 0, 6) + box(-28, 28, -28, 28, 0, TOWER_H)
-    cut = cyl(4.6, -1, TOWER_H + 1)
-    cut += cyl(BRG_POCKET / 2, TOWER_H - BRG_W - 0.2, TOWER_H + 1)          # top bearing
-    cut += cyl(BRG_POCKET / 2, 28.0, 28.0 + BRG_W + 0.2)                     # lower bearing
-    cut += box(-16, 16, -16, 16, -1, 28.01)                                  # encoder cavity
-    cut += box(-10, 10, 10, 30, 6, 24)                                       # window (+y) for cable
-    cut += box(-10, 10, -30, -10, 6, 24)                                     # window (-y)
+def joint_base() -> Manifold:
+    """Bearing tower + motor tower on one slab, so the capstan centre distance is set by the
+    print and the cable tension stays inside one part. Same part for both sides.
+    Joint axis at the origin, motor axis at (0, -CAPSTAN_C)."""
+    C = CAPSTAN_C
+    top0 = TOWER_H - 5.0
+    s = box(-45, 45, -(C + 42), 45, 0, 8)                       # slab
+    s += box(-30, 30, -30, 30, 0, TOWER_H)                      # bearing tower
+    s += box(-29, 29, -C - 29, -C + 29, 0, TOWER_H)             # motor tower
+    for sx in (-1, 1):                                          # side webs tie the towers together
+        x0, x1 = sorted((sx * 24, sx * 30))
+        s += box(x0, x1, -C + 28, -29, 0, 70)
+    cut = cyl(4.6, -1, TOWER_H + 1)                             # shaft clearance
+    cut += cyl(BRG_POCKET / 2, TOWER_H - BRG_W - 0.2, TOWER_H + 1)   # top bearing
+    cut += cyl(BRG_POCKET / 2, 28.0, 28.0 + BRG_W + 0.2)        # lower bearing (from below)
+    cut += box(-16, 16, -16, 16, -1, 28.01)                     # encoder cavity
+    for sx in (-1, 1):                                          # encoder windows on the x faces
+        x0, x1 = sorted((sx * 14, sx * 31))
+        cut += box(x0, x1, -10, 10, 8, 24)
+    # motor tower: the x faces carry the cable load, so they stay nearly solid
+    cut += box(-23.5, 23.5, -C - 23.5, -C + 23.5, -1, top0)     # motor space, open below
+    cut += box(-16, 16, -C - 30, -C - 22, 12, top0 - 9)         # back window: wires + air
     for sx in (-1, 1):
-        for sy in (-1, 1):
-            cut += cyl(2.8, -1, 7, x=35 * sx, y=35 * sy)                     # M5 to plate
+        x0, x1 = sorted((sx * 22, sx * 30))
+        for y0 in (-14, 6):
+            cut += box(x0, x1, -C + y0, -C + y0 + 8, 14, 60)    # vents
+    cut += cyl(M775_BOSS_D / 2 + 0.5, top0 - 1, TOWER_H + 1, y=-C)
+    for sx in (-1, 1):
+        cut += cyl(2.2, top0 - 1, TOWER_H + 1, x=sx * M775_HOLE_SPACING / 2, y=-C)   # M4 to motor
+    for hx, hy in BASE_HOLES:
+        cut += cyl(2.8, -1, 9, x=hx, y=hy)                      # M5 to the board
     return s - cut
+
+
+BASE_HOLES = [(sx * 38, y) for sx in (-1, 1) for y in (38, -CAPSTAN_C / 2, -(CAPSTAN_C + 35))]
 
 
 SHAFT_BOTTOM_Z = 14.0  # bottom end of the 8 mm base-joint shaft
@@ -193,29 +233,14 @@ def shaft_spacer() -> Manifold:
     return cyl(6.0, TOWER_H + 0.2, SECTOR_Z0) - cyl(4.1, TOWER_H, SECTOR_Z0 + 1)
 
 
-def motor_tower() -> Manifold:
-    """Hangs the 775 from its face, shaft up. Slots let it slide along y to tension the cable."""
-    top0 = TOWER_H - 5.0
-    s = box(-45, 45, -35, 35, 0, 6) + box(-28, 28, -28, 28, 0, TOWER_H)
-    cut = box(-23, 23, -23, 23, -1, top0)                     # motor space
-    cut += box(-29, 29, -16, 16, 12, top0 - 6)                # side windows (x faces)
-    cut += box(-16, 16, -29, 29, 12, top0 - 6)                # side windows (y faces)
-    cut += cyl(M775_BOSS_D / 2 + 0.5, top0 - 1, TOWER_H + 1)  # boss
-    for sx in (-1, 1):
-        cut += cyl(2.2, top0 - 1, TOWER_H + 1, x=sx * M775_HOLE_SPACING / 2)   # M4 to motor
-    for sx in (-1, 1):
-        for sy in (-1, 1):                                    # M5 slots, +-5 mm along y
-            cut += cyl(2.8, -1, 7, x=36 * sx, y=25 * sy - 5) + cyl(2.8, -1, 7, x=36 * sx, y=25 * sy + 5)
-            cut += box(36 * sx - 2.8, 36 * sx + 2.8, 25 * sy - 5, 25 * sy + 5, -1, 7)
-    return s - cut
-
-
 def drum() -> Manifold:
-    """Capstan drum on the 5 mm motor shaft. Wrap the cable 4 turns around it."""
+    """Capstan drum on the 5 mm motor shaft, 14 mm like round-bar stock. Wrap the cable 4 turns.
+    Two M3 set screws at 90 deg sit below the cable zone: file two flats on the shaft."""
     z0, z1 = TOWER_H + 0.8, TOWER_H - 5.0 + M775_SHAFT_L
     s = cyl(DRUM_R, z0, z1)
     cut = cyl(M775_SHAFT_D / 2 + 0.05, z0 - 1, z1 + 1)
-    cut += hcyl(1.25, 10, "x", (DRUM_R / 2 + 1, 0, z0 + 2.0))   # M3 set screw: file a flat on the shaft
+    for ang in (0, 90):
+        cut += hcyl(1.25, 10, "x", (DRUM_R / 2 + 1, 0, z0 + 1.9)).rotate([0, 0, ang])
     return s - cut
 
 
@@ -228,36 +253,36 @@ def _arc_limits_right() -> tuple[float, float]:
 
 
 def sector(side: str = "right") -> Manifold:
-    """Capstan sector, hub and the socket for the proximal tube, one print.
-    The motor torque goes cable -> sector -> tube; the shaft only carries the bearings
-    and the encoder magnet, so two set screws are enough to hold it."""
+    """Capstan sector, hub and the socket for the proximal link, one print.
+    The motor torque goes cable -> sector -> link; the shaft only carries the bearings
+    and the encoder magnet. The plate is 6 mm (sheet-stock thickness) with ribs on top."""
     a0, a1 = _arc_limits_right()
+    mid = (a0 + a1) / 2
     z0, z1 = SECTOR_Z0, SECTOR_Z0 + SECTOR_T
-    plate = pie(SECTOR_R, a0, a1, z0, z1) + cyl(26, z0, z1)
-    plate += box(0, SLEEVE_START + SLEEVE_LEN, -(SLEEVE_IN / 2 + SLEEVE_WALL),
-                 SLEEVE_IN / 2 + SLEEVE_WALL, z0, z1)
+    w = SLEEVE_IN / 2 + SLEEVE_WALL
+    s = pie(SECTOR_R, a0, a1, z0, z1)
+    s += Manifold.hull(cyl(30, z0, z1) + box(60, SLEEVE_START + SLEEVE_LEN, -w, w, z0, z1))   # arm
+    # ribs: one along the rim, radial ones between the lightening holes and on both edges
+    rib_h = 6.0
+    s += pie(SECTOR_R - 6, a0, a1, z1, z1 + rib_h, r_in=SECTOR_R - 11)
+    for ang in (a0 + 2, mid - 43.5, mid - 14.5, mid + 14.5, mid + 43.5, a1 - 2):
+        s += box(15, SECTOR_R - 9, -2, 2, z1, z1 + rib_h).rotate([0, 0, ang])
     # cable anchors: ears just past each arc end, inside the rim so they never reach the drum
     anchors = [polar(SECTOR_R - 17, a0 - 9), polar(SECTOR_R - 17, a1 + 9)]
-    s = plate + cyl(HUB_D / 2, z0, z0 + 16)
     for (ax, ay), a in zip(anchors, (a0, a1)):
-        s += Manifold.hull(cyl(9, z0, z1, ax, ay) + cyl(4, z0, z1, *polar(SECTOR_R - 30, a)))
+        s += Manifold.hull(cyl(9, z0, z1, ax, ay) + cyl(6, z0, z1, *polar(SECTOR_R - 32, a)))
         s += cyl(6, z1, z1 + 10, ax, ay)
-    lev = dict(LEV_A)
-    lev["floor"] = z0
-    sl, sl_cut = sleeve(SLEEVE_START, SLEEVE_START + SLEEVE_LEN, lev)
+    s += cyl(HUB_D / 2, z0, z0 + 16)
+    sl, sl_cut = sleeve(+1, LEV_A, floor_z=z0)
     s += sl
     cut = sl_cut + cyl(4.05, z0 - 1, z0 + 17)
-    for ang in (90, 180):                                     # M3 set screws into the shaft
-        cx, cy = polar(9, ang)
-        c = hcyl(1.25, 14, "x", (0, 0, 0)).rotate([0, 0, ang]).translate([cx, cy, z0 + 11])
-        cut += c
+    for ang in (90, 135):                                     # M3 set screws with captive nuts
+        cut += nut_slot(9.6, ang, z0 + 11, z0 + 16)
     for ax, ay in anchors:                                    # M3 tension screws
         cut += cyl(1.25, z0 - 1, z1 + 11, ax, ay)
-    # lightening holes
-    mid = (a0 + a1) / 2
-    for k in (-2, -1, 0, 1, 2):
-        hx, hy = polar(72, mid + k * 29)
-        cut += cyl(17, z0 - 1, z1 + 1, hx, hy)
+    for k in (-2, -1, 0, 1, 2):                               # lightening holes
+        hx, hy = polar(0.6 * SECTOR_R, mid + k * 29)
+        cut += cyl(14, z0 - 1, z1 + 1, hx, hy)
     s = s - cut
     return s.mirror([1, 0, 0]) if side == "left" else s
 
@@ -266,9 +291,7 @@ def elbow_housing(lev: dict, housing_d: float, sleeve_dir: int = -1) -> Manifold
     """Bearing housing (two 608) with a tube socket on the -x side (sleeve_dir=-1)."""
     z0, z1 = lev["floor"], lev["top"]
     s = cyl(housing_d / 2, z0, z1)
-    x0 = sleeve_dir * (SLEEVE_START + SLEEVE_LEN)
-    x1 = sleeve_dir * (SLEEVE_START - 4)
-    sl, sl_cut = sleeve(x0, x1, lev)
+    sl, sl_cut = sleeve(sleeve_dir, lev, inner=SLEEVE_START - 4)
     s += sl
     cut = sl_cut + cyl(4.6, z0 - 1, z1 + 1)
     cut += cyl(BRG_POCKET / 2, z0 - 1, z0 + BRG_W + 0.2)
@@ -287,7 +310,7 @@ def elbow_pin(lev: dict) -> Manifold:
     z0 = LEV_A["top"] + 0.3
     z1 = lev["top"]
     s = cyl(BOSS_D / 2, z0, z1) + cyl(5.5, z0 - 0.3, z0)     # ring touches the inner race only
-    sl, sl_cut = sleeve(SLEEVE_START - 4, SLEEVE_START + SLEEVE_LEN, lev)
+    sl, sl_cut = sleeve(+1, lev, inner=SLEEVE_START - 4)
     s += sl
     cut = sl_cut + cyl(4.2, z0 - 2, z1 + 1)
     cut += cyl(M8_HEAD_D / 2 + 0.5, z1 - M8_HEAD_H, z1 + 1)  # recessed bolt head
@@ -311,12 +334,12 @@ def end_pin() -> Manifold:
     z0 = LEV_B["top"] + 0.5
     floor_top = LEV_C["top"] + 4.0
     s = cyl(BOSS_D / 2, z0, LEV_C["top"]) + cyl(5.5, z0 - 0.3, z0)
-    sl, sl_cut = sleeve(-(SLEEVE_START + SLEEVE_LEN), -(SLEEVE_START - 4), LEV_C)
+    sl, sl_cut = sleeve(-1, LEV_C, inner=SLEEVE_START - 4)
     s += sl
-    s += cyl(HANDLE_D / 2 + 4.5, LEV_C["top"] - 4, floor_top + HANDLE_SOCKET_DEPTH)
+    s += cyl(HANDLE_D / 2 + 5.0, LEV_C["top"] - 4, floor_top + HANDLE_SOCKET_DEPTH)
     cut = sl_cut + cyl(4.2, z0 - 2, floor_top + 1)
     cut += cyl(HANDLE_D / 2 + 0.3, floor_top, floor_top + HANDLE_SOCKET_DEPTH + 1)
-    cut += hcyl(2.2, 60, "x", (0, 0, floor_top + HANDLE_SOCKET_DEPTH - 12))   # M4 cross bolt
+    cut += hcyl(2.2, 70, "x", (0, 0, floor_top + HANDLE_SOCKET_DEPTH - 12))   # M4 cross bolt
     return s - cut
 
 
@@ -326,7 +349,7 @@ CASTER_BOTTOM_Z = -PLATE_T + BALL_UNIT_H
 def caster_leg() -> Manifold:
     """Carries the handle joint on a ball transfer unit rolling on the table."""
     ztop = LEV_B["floor"]
-    s = cyl(END_HOUSING_D / 2, ztop - 6, ztop) + cyl(14, CASTER_BOTTOM_Z, ztop - 6)
+    s = cyl(END_HOUSING_D / 2, ztop - 6, ztop) + cyl(15, CASTER_BOTTOM_Z, ztop - 6)
     cut = cyl(9.5, ztop - 16, ztop + 1)                               # room for nut + washer
     for k in range(3):
         x, y = polar(16.5, 90 + k * 120)
@@ -337,21 +360,111 @@ def caster_leg() -> Manifold:
     return s - cut
 
 
+# ---------------------------------------------------------------- printed links
+def link_lap_centres(axis_len: float) -> list[float]:
+    """x of each half-lap centre, measured from the first joint axis."""
+    length = axis_len - 2 * TUBE_START
+    n = 1
+    while (length + (n - 1) * LAP) / n > SEG_MAX:
+        n += 1
+    seg = (length + (n - 1) * LAP) / n
+    return [TUBE_START + k * (seg - LAP) + LAP / 2 for k in range(1, n)]
+
+
+def _link_width(x: float, axis_len: float, widths) -> float:
+    x0, x1 = SLEEVE_START + SLEEVE_LEN + 12, axis_len - (SLEEVE_START + SLEEVE_LEN + 12)
+    t = min(1.0, max(0.0, (x - x0) / (x1 - x0)))
+    return widths[0] + (widths[1] - widths[0]) * t
+
+
+def printed_link(axis_len: float, lev: dict, widths) -> list[Manifold]:
+    """Printed link between two joint axes `axis_len` apart, along +x, as bolted segments.
+    Both ends are 20 x 20 spigots that fit the same sockets as 20 x 20 aluminium profile.
+    The body is as tall as the profile (so the layer heights do not change) and wider in the
+    plane of motion, where the bending is. Segments join with half-laps and 4 x M4."""
+    z0 = lev["tube"] + 0.3
+    z1 = z0 + TUBE
+    t = TUBE / 2
+    sock = SLEEVE_START + SLEEVE_LEN                      # 88: socket mouth
+    e = 0.01
+
+    def slab(x, w):
+        return box(x, x + e, -w / 2, w / 2, z0, z1)
+
+    body = Manifold.hull(slab(sock + 12, widths[0]) + slab(axis_len - sock - 12, widths[1]))
+    full = box(TUBE_START, sock + e, -t, t, z0, z1) + box(axis_len - sock, axis_len - TUBE_START, -t, t, z0, z1)
+    full += Manifold.hull(slab(sock, TUBE) + slab(sock + 12, widths[0])) + body
+    full += Manifold.hull(slab(axis_len - sock - 12, widths[1]) + slab(axis_len - sock, TUBE))
+    cut = Manifold()
+    for xb in SLEEVE_BOLTS:                                # socket bolts at both ends
+        cut += cyl(2.2, z0 - 1, z1 + 1, x=xb) + cyl(2.2, z0 - 1, z1 + 1, x=axis_len - xb)
+    centres = link_lap_centres(axis_len)
+    for c in centres:                                      # lap bolts: cap head on top, nut below
+        dy = _link_width(c, axis_len, widths) / 4
+        for dx in (-18, 18):
+            for sy in (-1, 1):
+                cut += cyl(2.2, z0 - 1, z1 + 1, c + dx, sy * dy)
+                cut += cyl(4.0, z1 - 4.2, z1 + 1, c + dx, sy * dy)
+                cut += hexagon(7.2, z0 - 1, z0 + 3.4, c + dx, sy * dy)
+    full -= cut
+    zm = (z0 + z1) / 2
+    big = 200.0
+    segs = []
+    edges = [TUBE_START - 1] + centres + [axis_len - TUBE_START + 1]
+    for k in range(len(edges) - 1):
+        lo, hi = edges[k], edges[k + 1]
+        first, last = k == 0, k == len(edges) - 2
+        region = box(lo + (0 if first else LAP / 2), hi - (0 if last else LAP / 2), -big, big, z0 - 1, z1 + 1)
+        # segments alternate: even ones keep the lower half of each lap, odd ones the upper half
+        lower = k % 2 == 0
+        if not first:
+            region += box(lo - LAP / 2, lo + LAP / 2, -big, big, *((z0 - 1, zm) if lower else (zm, z1 + 1)))
+        if not last:
+            region += box(hi - LAP / 2, hi + LAP / 2, -big, big, *((z0 - 1, zm) if lower else (zm, z1 + 1)))
+        segs.append(full ^ region)
+    return segs
+
+
+def link_proximal() -> list[Manifold]:
+    return printed_link(L1, LEV_A, LINK_W_PROX)
+
+
+def link_distal(lev: dict = None) -> list[Manifold]:
+    return printed_link(L2, lev or LEV_B, LINK_W_DIST)
+
+
+HANDLE_LEN = 180.0
+
+
+def handle_grip() -> Manifold:
+    """Printed hot-stick stand-in, 34 mm like 1 inch PVC pipe so either fits the socket."""
+    z0 = LEV_C["top"] + 4.0
+    s = cyl(HANDLE_D / 2, z0, z0 + HANDLE_LEN)
+    cut = cyl(HANDLE_D / 2 - 4, z0 - 1, z0 + HANDLE_LEN - 4)
+    cut += hcyl(2.2, 70, "x", (0, 0, z0 + HANDLE_SOCKET_DEPTH - 12))
+    return s - cut
+
+
+# name -> (builder, quantity, flip upside down for printing)
 PRINTED = {
-    "bearing_tower": (bearing_tower, 2),
-    "motor_tower": (motor_tower, 2),
-    "drum": (drum, 2),
-    "magnet_holder": (magnet_holder, 2),
-    "encoder_mount": (encoder_mount, 2),
-    "shaft_spacer": (shaft_spacer, 2),
-    "sector_right": (lambda: sector("right"), 1),
-    "sector_left": (lambda: sector("left"), 1),
-    "elbow_bearing": (elbow_bearing, 2),
-    "elbow_pin_left": (lambda: elbow_pin(LEV_B), 1),
-    "elbow_pin_right": (lambda: elbow_pin(LEV_C), 1),
-    "end_bearing": (end_bearing, 1),
-    "end_pin": (end_pin, 1),
-    "caster_leg": (caster_leg, 1),
+    "joint_base": (joint_base, 2, False),
+    "sector_right": (lambda: sector("right"), 1, False),
+    "sector_left": (lambda: sector("left"), 1, False),
+    "drum": (drum, 2, False),
+    "magnet_holder": (magnet_holder, 2, False),
+    "encoder_mount": (encoder_mount, 2, False),
+    "shaft_spacer": (shaft_spacer, 2, False),
+    "link_proximal_a": (lambda: link_proximal()[0], 2, False),
+    "link_proximal_b": (lambda: link_proximal()[1], 2, True),
+    "link_distal_end": (lambda: link_distal()[0], 4, False),
+    "link_distal_mid": (lambda: link_distal()[1], 2, True),
+    "elbow_bearing": (elbow_bearing, 2, False),
+    "elbow_pin_left": (lambda: elbow_pin(LEV_B), 1, False),
+    "elbow_pin_right": (lambda: elbow_pin(LEV_C), 1, False),
+    "end_bearing": (end_bearing, 1, False),
+    "end_pin": (end_pin, 1, False),
+    "caster_leg": (caster_leg, 1, True),
+    "handle_grip": (handle_grip, 1, False),
 }
 
 
@@ -389,11 +502,6 @@ def bolt_m8(z_head_top: float, length: float, head_up=True) -> Manifold:
         cyl(4.0, z_head_top, z_head_top + length)
 
 
-def handle(length=300.0) -> Manifold:
-    z0 = LEV_C["top"] + 4.0
-    return cyl(HANDLE_D / 2, z0, z0 + length) - cyl(HANDLE_D / 2 - 2, z0 - 1, z0 + length + 1)
-
-
 def ball_unit() -> Manifold:
     return cyl(12, CASTER_BOTTOM_Z - 14, CASTER_BOTTOM_Z) + \
         Manifold.sphere(7.9, 48).translate([0, 0, -PLATE_T + 7.9])
@@ -424,7 +532,7 @@ def cable_on_drum() -> Manifold:
     return m
 
 
-def base_plate(width=540.0, y0=-250.0, y1=70.0) -> Manifold:
+def base_plate(width=540.0, y0=-260.0, y1=60.0) -> Manifold:
     return box(-width / 2, width / 2, y0, y1, -PLATE_T, 0)
 
 
