@@ -1,0 +1,25 @@
+{
+  "L1": 0.425,
+  "L2": 0.625,
+  "d": 0.3,
+  "workspace": {
+    "center": [
+      0.0,
+      0.6
+    ],
+    "side": 0.6
+  },
+  "force_target_N": 10.0,
+  "max_joint_torque_Nm": 4.93,
+  "min_inverse_condition": 0.439,
+  "joint_range_deg": [
+    [
+      83.7,
+      226.6
+    ],
+    [
+      -46.6,
+      96.3
+    ]
+  ]
+}

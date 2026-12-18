@@ -1,1 +1,35 @@
 # ForceFeedbackTUI
+
+อุปกรณ์ haptic แบบจับได้ (tangible) สำหรับงานวิจัยการจำลองงานเสี่ยงสูง เริ่มจากด้ามจับ 2 แกนแบบ five-bar บนโต๊ะ พื้นที่ใช้งาน 60×60 ซม. แรงป้อนกลับ 10 N เพื่อทดสอบ force feedback และการอ่านมุม ก่อนจะดัดแปลงเป็นไม้ชักฟิวส์และเพิ่มแกนยกขึ้นลงในภายหลัง แนวคิดตั้งต้นจาก Łącki & Rossa (2020) และ Hapkit 3.0
+
+![ภาพรวมเฟส 1](docs/img/assembly_iso.jpg)
+
+## เฟส 1: มอเตอร์ RS-775 + capstan (งบไม่เกิน 5,000 บาท)
+- มอเตอร์ DC 24V 3,500 rpm สองตัว ทดด้วยสายพันดรัม (capstan) ประมาณ 19:1 ไม่มี backlash และหมุนย้อนจากมือได้ (backdrivable)
+- อ่านมุมด้วย encoder แม่เหล็ก MT6701 ที่เพลาข้อต่อฐาน
+- คุมด้วย ESP32 + ไดรเวอร์ BTS7960 (ยังไม่ได้เขียนเฟิร์มแวร์)
+- ถ้าใช้ได้ดี ค่อยเปลี่ยนเป็นมอเตอร์ BLDC แบบ gimbal (GM5208) ซึ่งลื่นกว่า
+
+## ในนี้มีอะไร
+| ที่ | อะไร |
+|---|---|
+| [DESIGN.md](DESIGN.md) | บันทึกการออกแบบทั้งหมด: ขนาดแขน, แรงบิด, เทียบมอเตอร์, งบประมาณ, ความปลอดภัย |
+| [cad/ASSEMBLY.md](cad/ASSEMBLY.md) | **คู่มือประกอบ** พร้อมภาพ render, รายการชิ้นส่วน และขนาดที่ต้องวัดก่อนพิมพ์ |
+| [cad/stl/](cad/stl/) | ไฟล์ STL สำหรับพิมพ์ 3D (เปิดดูเป็น 3D บน GitHub ได้) |
+| [cad/base_plate_drill.svg](cad/base_plate_drill.svg) | แบบเจาะแผ่นฐาน 1:1 |
+| [cad/parts.py](cad/parts.py), [cad/build.py](cad/build.py) | สคริปต์สร้างชิ้นส่วนจากพารามิเตอร์ และเช็กการชน |
+| [cad/render_blender.py](cad/render_blender.py) | สคริปต์ render ด้วย Blender |
+| [sim/](sim/) | จำลองจลนศาสตร์ five-bar, หาขนาดแขน, คำนวณ capstan |
+
+## รัน
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+```bash
+cd cad && ../.venv/bin/python build.py
+```
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b -P cad/render_blender.py
+```
+
+> แบบยังไม่ได้พิมพ์และประกอบจริง ขนาดของมอเตอร์ บอร์ด encoder และลูกบอลรองใต้ด้ามมาจากหน้าร้าน ต้องวัดของจริงก่อน ดู [cad/ASSEMBLY.md](cad/ASSEMBLY.md)
