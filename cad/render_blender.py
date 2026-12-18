@@ -179,6 +179,13 @@ def main():
     camera((h[0] * MM, h[1] * MM, 0.12), (0.8, -1.0, 0.55), 0.55, lens=50)
     render(OUT / "handle_joint_closeup.jpg")
     remove_camera()
+    # capstan close-ups on the right joint: top view and a side view from +x
+    camera((0.15, -0.055, 0.0), (0, 0, 1), 1.0, ortho=0.34)
+    render(OUT / "capstan_top.jpg")
+    remove_camera()
+    camera((0.15, -0.06, 0.055), (1, 0, 0), 1.0, ortho=0.30)
+    render(OUT / "capstan_side.jpg")
+    remove_camera()
     bpy.ops.wm.save_as_mainfile(filepath=str(BUILD / "assembly.blend"))
 
     # ---------------- exploded base joint
