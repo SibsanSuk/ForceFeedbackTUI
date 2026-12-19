@@ -1,0 +1,1915 @@
+{
+ "version": "d14",
+ "material": "PLA",
+ "status": "model checks only, nothing printed or bought yet",
+ "geometry": {
+  "L1": 200.0,
+  "L2": 280.0,
+  "d": 90.0,
+  "workspace": "250 mm reach x 325 mm high upright, less the near low corner and the two far corners",
+  "workspace_plane_x_mm": [
+   190.0,
+   440.0
+  ],
+  "workspace_height_mm": [
+   112.0,
+   437.0
+  ],
+  "lower_joint_min_deg": -95.0,
+  "distal_angle_min_deg": 46.0,
+  "workspace_area_cm2": 763.6,
+  "workspace_area_vs_d10_percent": 27.8,
+  "workspace_kept_percent": 94.0,
+  "far_edge_height_mm": [
+   136.0,
+   388.0
+  ],
+  "near_edge_from_height_mm": 219.2,
+  "workspace_volume_litre": 34.1,
+  "base_mm": {
+   "head_diameter": 194.0,
+   "tail_width": 114.0,
+   "length": 252.0
+  },
+  "yaw_deg": [
+   -40.0,
+   40.0
+  ],
+  "base_joint_height_mm": [
+   217.0,
+   307.0
+  ],
+  "joint_range_deg": [
+   [
+    -95.0,
+    10.2
+   ],
+   [
+    -6.1,
+    119.9
+   ]
+  ],
+  "gimbal_deg": {
+   "A": [
+    -110.0,
+    110.0
+   ],
+   "B": [
+    -70.0,
+    70.0
+   ],
+   "C": "free"
+  },
+  "distal_lower_turn_over_workspace_deg": [
+   -40.5,
+   44.7
+  ],
+  "stylus_tilt_from_level_everywhere_deg": 65.3,
+  "gimbal_centre_depth_mm": 101.2,
+  "gimbal_centre_tower_y_mm": 0.0,
+  "tower_mount_deg": 90.0,
+  "bolts_mm": {
+   "handle_A": 65.0,
+   "B": 45.0,
+   "C": 35.0
+  }
+ },
+ "print": {
+  "chassis_front": {
+   "size_mm": [
+    192.2,
+    249.0,
+    26.0
+   ],
+   "volume_cm3": 344.8,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 555,
+   "overhang_sloped_mm2": 188,
+   "bed_contact_mm2": 45692,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": false,
+   "qty": 1,
+   "sha1": "d99abdab289e"
+  },
+  "chassis_rear": {
+   "size_mm": [
+    190.2,
+    244.0,
+    26.6
+   ],
+   "volume_cm3": 292.7,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 444,
+   "overhang_sloped_mm2": 188,
+   "bed_contact_mm2": 38867,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": false,
+   "qty": 1,
+   "sha1": "024e03939e8b"
+  },
+  "tower_cover": {
+   "size_mm": [
+    197.6,
+    251.7,
+    119.7
+   ],
+   "volume_cm3": 298.3,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 123,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 42785,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.7,
+   "brim": false,
+   "qty": 1,
+   "sha1": "d2a5e2bac873"
+  },
+  "pedestal": {
+   "size_mm": [
+    197.6,
+    119.7,
+    30.0
+   ],
+   "volume_cm3": 259.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 154,
+   "overhang_sloped_mm2": 858,
+   "bed_contact_mm2": 22556,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.3,
+   "brim": false,
+   "qty": 1,
+   "sha1": "7ca3ddd1f13a"
+  },
+  "motor_cup": {
+   "size_mm": [
+    54.6,
+    62.3,
+    18.0
+   ],
+   "volume_cm3": 14.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 261,
+   "overhang_sloped_mm2": 313,
+   "bed_contact_mm2": 1684,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.4,
+   "brim": false,
+   "qty": 1,
+   "sha1": "3e5e084407a7"
+  },
+  "upper_cup": {
+   "size_mm": [
+    56.1,
+    60.2,
+    9.0
+   ],
+   "volume_cm3": 11.1,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 1885,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.2,
+   "brim": false,
+   "qty": 1,
+   "sha1": "b1aba1e061af"
+  },
+  "sector_lower": {
+   "size_mm": [
+    103.0,
+    107.7,
+    15.4
+   ],
+   "volume_cm3": 39.3,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 96,
+   "overhang_sloped_mm2": 14,
+   "bed_contact_mm2": 5747,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": false,
+   "qty": 1,
+   "sha1": "a664ffb28ba6"
+  },
+  "sector_upper": {
+   "size_mm": [
+    122.6,
+    104.0,
+    12.5
+   ],
+   "volume_cm3": 43.1,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 112,
+   "overhang_sloped_mm2": 14,
+   "bed_contact_mm2": 6680,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": false,
+   "qty": 1,
+   "sha1": "f8e7df3e36be"
+  },
+  "drum": {
+   "size_mm": [
+    18.0,
+    18.0,
+    16.1
+   ],
+   "volume_cm3": 2.3,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 15,
+   "bed_contact_mm2": 234,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.9,
+   "brim": true,
+   "qty": 3,
+   "sha1": "3552a493a262"
+  },
+  "proximal": {
+   "size_mm": [
+    232.0,
+    34.0,
+    26.0
+   ],
+   "volume_cm3": 104.1,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 104,
+   "overhang_sloped_mm2": 127,
+   "bed_contact_mm2": 5870,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.8,
+   "brim": false,
+   "qty": 2,
+   "sha1": "e6eec5356838"
+  },
+  "distal_lower": {
+   "size_mm": [
+    238.0,
+    238.0,
+    26.0
+   ],
+   "volume_cm3": 169.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 115,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 9048,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": false,
+   "qty": 1,
+   "sha1": "246441cb22a1"
+  },
+  "distal_upper": {
+   "size_mm": [
+    229.0,
+    229.0,
+    16.0
+   ],
+   "volume_cm3": 142.1,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 196,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 7912,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": false,
+   "qty": 1,
+   "sha1": "5fe248200d7d"
+  },
+  "a_yoke": {
+   "size_mm": [
+    39.3,
+    145.2,
+    80.5
+   ],
+   "volume_cm3": 103.2,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 195,
+   "overhang_sloped_mm2": 386,
+   "bed_contact_mm2": 4570,
+   "cg_over_contact": true,
+   "height_over_footprint": 2.3,
+   "brim": false,
+   "qty": 1,
+   "sha1": "d9fb12289509"
+  },
+  "inner_yoke": {
+   "size_mm": [
+    64.0,
+    63.5,
+    32.0
+   ],
+   "volume_cm3": 51.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 87,
+   "overhang_sloped_mm2": 898,
+   "bed_contact_mm2": 1294,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.7,
+   "brim": false,
+   "qty": 1,
+   "sha1": "cb1bc6409e70"
+  },
+  "stylus": {
+   "size_mm": [
+    28.0,
+    28.0,
+    111.0
+   ],
+   "volume_cm3": 51.3,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 4,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 475,
+   "cg_over_contact": true,
+   "height_over_footprint": 4.3,
+   "brim": true,
+   "qty": 1,
+   "sha1": "12b256299b80"
+  },
+  "stylus_plug": {
+   "size_mm": [
+    28.0,
+    28.0,
+    11.0
+   ],
+   "volume_cm3": 2.9,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 491,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.4,
+   "brim": false,
+   "qty": 1,
+   "sha1": "757b9a5e7c93"
+  },
+  "enc_cap": {
+   "size_mm": [
+    30.0,
+    41.1,
+    23.6
+   ],
+   "volume_cm3": 4.8,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 64,
+   "overhang_sloped_mm2": 2,
+   "bed_contact_mm2": 572,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.9,
+   "brim": false,
+   "qty": 3,
+   "sha1": "8c8650ed140f"
+  },
+  "magnet_holder": {
+   "size_mm": [
+    11.0,
+    11.0,
+    5.9
+   ],
+   "volume_cm3": 0.3,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 30,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 45,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.6,
+   "brim": true,
+   "qty": 3,
+   "sha1": "9ffa9a59434b"
+  },
+  "pin_washer": {
+   "size_mm": [
+    11.0,
+    11.0,
+    1.0
+   ],
+   "volume_cm3": 0.0,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 40,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": true,
+   "qty": 8,
+   "sha1": "a4fbbe7aa7c0"
+  },
+  "yaw_collar": {
+   "size_mm": [
+    21.4,
+    21.4,
+    9.0
+   ],
+   "volume_cm3": 2.2,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 23,
+   "bed_contact_mm2": 272,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.4,
+   "brim": true,
+   "qty": 1,
+   "sha1": "249c8ae71241"
+  },
+  "pin_washer_thin": {
+   "size_mm": [
+    11.0,
+    11.0,
+    0.8
+   ],
+   "volume_cm3": 0.0,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 40,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": true,
+   "qty": 3,
+   "sha1": "c87a1e2c250b"
+  },
+  "fit_gauge": {
+   "size_mm": [
+    84.0,
+    44.0,
+    9.0
+   ],
+   "volume_cm3": 22.0,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 2646,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.2,
+   "brim": false,
+   "qty": 1,
+   "sha1": "38afcaf159f4"
+  },
+  "elbow_spacer": {
+   "size_mm": [
+    20.0,
+    20.0,
+    17.0
+   ],
+   "volume_cm3": 4.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 222,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.9,
+   "brim": true,
+   "qty": 1,
+   "sha1": "94d561cca724"
+  },
+  "bal_lever_lower": {
+   "size_mm": [
+    33.7,
+    46.2,
+    11.0
+   ],
+   "volume_cm3": 4.9,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 92,
+   "overhang_sloped_mm2": 12,
+   "bed_contact_mm2": 461,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.3,
+   "brim": false,
+   "qty": 1,
+   "sha1": "a1710276910f"
+  },
+  "bal_lever_upper": {
+   "size_mm": [
+    37.1,
+    43.9,
+    11.0
+   ],
+   "volume_cm3": 4.9,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 92,
+   "overhang_sloped_mm2": 12,
+   "bed_contact_mm2": 461,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.3,
+   "brim": false,
+   "qty": 1,
+   "sha1": "0083b4cc7b0a"
+  },
+  "bal_tyre": {
+   "size_mm": [
+    20.0,
+    20.0,
+    5.0
+   ],
+   "volume_cm3": 0.6,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 181,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.2,
+   "brim": true,
+   "qty": 2,
+   "sha1": "6532ccee4469"
+  },
+  "bal_frame": {
+   "size_mm": [
+    172.0,
+    224.0,
+    27.0
+   ],
+   "volume_cm3": 58.8,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 77,
+   "overhang_sloped_mm2": 66,
+   "bed_contact_mm2": 9756,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.2,
+   "brim": false,
+   "qty": 1,
+   "sha1": "63ecefb5cebd"
+  },
+  "bal_ear_lower": {
+   "size_mm": [
+    19.5,
+    25.5,
+    5.5
+   ],
+   "volume_cm3": 1.2,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 228,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.3,
+   "brim": true,
+   "qty": 1,
+   "sha1": "04220a900b03"
+  },
+  "bal_ear_upper": {
+   "size_mm": [
+    25.5,
+    17.5,
+    5.5
+   ],
+   "volume_cm3": 1.2,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 219,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.3,
+   "brim": true,
+   "qty": 1,
+   "sha1": "445fc71e2ab2"
+  },
+  "base_tray": {
+   "size_mm": [
+    194.0,
+    252.0,
+    104.0
+   ],
+   "volume_cm3": 354.9,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 588,
+   "overhang_sloped_mm2": 15,
+   "bed_contact_mm2": 33826,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.6,
+   "brim": false,
+   "qty": 1,
+   "sha1": "6d9edda068cf"
+  },
+  "base_skirt": {
+   "size_mm": [
+    194.0,
+    252.0,
+    13.2
+   ],
+   "volume_cm3": 24.3,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 255,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 3928,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.1,
+   "brim": false,
+   "qty": 1,
+   "sha1": "db492749b4ea"
+  },
+  "base_lid": {
+   "size_mm": [
+    194.0,
+    252.0,
+    106.7
+   ],
+   "volume_cm3": 246.8,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 118,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 32458,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.6,
+   "brim": false,
+   "qty": 1,
+   "sha1": "ff36f9826c37"
+  },
+  "yaw_sector": {
+   "size_mm": [
+    139.4,
+    104.6,
+    25.0
+   ],
+   "volume_cm3": 59.5,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 131,
+   "overhang_sloped_mm2": 16,
+   "bed_contact_mm2": 8146,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.2,
+   "brim": false,
+   "qty": 1,
+   "sha1": "ea40c0adfb01"
+  }
+ },
+ "interference_centre_pose": [],
+ "sweep": {
+  "poses": 192,
+  "yaw_deg": [
+   -40.0,
+   0.0,
+   40.0
+  ],
+  "colliding_pairs": 0,
+  "worst": {}
+ },
+ "gimbal_sweep": {
+  "poses": 375,
+  "gimbal_A_deg": [
+   -110.0,
+   -55.0,
+   0.0,
+   55.0,
+   110.0
+  ],
+  "gimbal_B_deg": [
+   -70.0,
+   -35.0,
+   0.0,
+   35.0,
+   70.0
+  ],
+  "colliding_pairs": 0,
+  "worst": {}
+ },
+ "hand_sweep": {
+  "poses": 480,
+  "hand_radius_mm": 45.0,
+  "yaw_deg": [
+   -40.0,
+   40.0
+  ],
+  "colliding_pairs": 0,
+  "worst": {}
+ },
+ "stop_clearance": {
+  "at_the_limits": {
+   "lower_joint_deg": -95.0,
+   "yaw_deg": 40.0,
+   "touches": false,
+   "gap_at_least_mm": 5.0,
+   "tower_over_e_stop_mm3": 0.0
+  },
+  "at_the_hard_stops": {
+   "lower_joint_deg": -98.0,
+   "yaw_deg": 43.0,
+   "touches": false,
+   "gap_at_least_mm": 3.0,
+   "tower_over_e_stop_mm3": 0.0
+  }
+ },
+ "anchors": [
+  {
+   "part": "sector_lower",
+   "arm_kept_percent": 97.9,
+   "cable_pull_N": 81,
+   "post_bending_MPa": 5.0,
+   "factor": 5.0,
+   "ok": true,
+   "note": "limit 25 MPa: the post bends across the print layers, half of the 50 MPa used elsewhere"
+  },
+  {
+   "part": "sector_lower",
+   "arm_kept_percent": 97.9,
+   "cable_pull_N": 81,
+   "post_bending_MPa": 5.0,
+   "factor": 5.0,
+   "ok": true,
+   "note": "limit 25 MPa: the post bends across the print layers, half of the 50 MPa used elsewhere"
+  },
+  {
+   "part": "sector_upper",
+   "arm_kept_percent": 97.9,
+   "cable_pull_N": 81,
+   "post_bending_MPa": 6.2,
+   "factor": 4.0,
+   "ok": true,
+   "note": "limit 25 MPa: the post bends across the print layers, half of the 50 MPa used elsewhere"
+  },
+  {
+   "part": "sector_upper",
+   "arm_kept_percent": 97.9,
+   "cable_pull_N": 81,
+   "post_bending_MPa": 6.2,
+   "factor": 4.0,
+   "ok": true,
+   "note": "limit 25 MPa: the post bends across the print layers, half of the 50 MPa used elsewhere"
+  },
+  {
+   "part": "yaw_sector",
+   "arm_kept_percent": 99.1,
+   "cable_pull_N": 85,
+   "post_bending_MPa": 5.0,
+   "factor": 5.0,
+   "ok": true,
+   "note": "limit 25 MPa: the post bends across the print layers, half of the 50 MPa used elsewhere"
+  },
+  {
+   "part": "yaw_sector",
+   "arm_kept_percent": 99.1,
+   "cable_pull_N": 85,
+   "post_bending_MPa": 5.0,
+   "factor": 5.0,
+   "ok": true,
+   "note": "limit 25 MPa: the post bends across the print layers, half of the 50 MPa used elsewhere"
+  }
+ ],
+ "estop_press": {
+  "force_N": 40.0,
+  "height_above_desk_mm": 78.0,
+  "pressure_point_moves_mm": 34.3,
+  "margin_mm": 38.9,
+  "friction_needed": 0.44,
+  "note": "margin to the edge of the support outline on the arm side, with the centre of mass at its worst; the rubber pad has to give at least the friction coefficient shown or the unit slides"
+ },
+ "encoders": {
+  "sensor": "MT6701, 14 bit, on the drum of each motor",
+  "counts_per_turn": 16384,
+  "magnet_mm": [
+   6.0,
+   2.5
+  ],
+  "air_gap_magnet_to_chip_mm": 1.5,
+  "air_gap_guide_mm": [
+   0.5,
+   2.0
+  ],
+  "air_gap_guide_source": "secondary sources, not checked against the MagnTek datasheet; the chip reports field too strong or too weak in its status bits, read them on the first power-up",
+  "shaft_tip_to_magnet_mm": 1.8,
+  "drum_tip_to_latch_lips_mm": 1.25,
+  "drum_tip_to_front_plate_mm": 0.6,
+  "lower_board_skin_left_mm": 2.6,
+  "lower_board_skin_under_the_latch_mm": 1.2,
+  "upper_post_height_mm": 12.6,
+  "lid_pad_height_mm": 1.6,
+  "axes": {
+   "lower": {
+    "ratio": 9.97,
+    "joint_deg_per_count": 0.0022,
+    "handle_mm_per_count": 0.0185,
+    "handle_mm_per_count_if_on_the_joint": 0.184,
+    "motor_turns_over_range": 2.91,
+    "start_window_deg": 18.1,
+    "drum_to_board_mm": 1.5,
+    "drum_to_the_part_that_holds_the_board_mm": 0.6
+   },
+   "upper": {
+    "ratio": 9.97,
+    "joint_deg_per_count": 0.0022,
+    "handle_mm_per_count": 0.0185,
+    "handle_mm_per_count_if_on_the_joint": 0.184,
+    "motor_turns_over_range": 3.49,
+    "start_window_deg": 18.1,
+    "drum_to_board_mm": 1.5,
+    "drum_to_the_part_that_holds_the_board_mm": 1.25
+   },
+   "yaw": {
+    "ratio": 12.72,
+    "joint_deg_per_count": 0.00173,
+    "handle_mm_per_count": 0.0133,
+    "handle_mm_per_count_if_on_the_joint": 0.169,
+    "motor_turns_over_range": 2.83,
+    "start_window_deg": 14.1,
+    "drum_to_board_mm": 1.5,
+    "drum_to_the_part_that_holds_the_board_mm": 1.25
+   }
+  }
+ },
+ "bearings": {
+  "bearing": {
+   "d": 8,
+   "D": 22,
+   "B": 7,
+   "C0r_N": 1370,
+   "source": "NSK listing for 608ZZ"
+  },
+  "mini4wd_sizes_mm": {
+   "520": {
+    "d": 2,
+    "D": 5
+   },
+   "620": {
+    "d": 2,
+    "D": 6,
+    "B": 2.5
+   },
+   "830": {
+    "d": 3,
+    "D": 8
+   },
+   "850": {
+    "d": 5,
+    "D": 8,
+    "B": 2.5,
+    "C0r_N": [
+     91,
+     131
+    ]
+   },
+   "1350 roller": {
+    "d": 5,
+    "D": 13,
+    "B": 3
+   }
+  },
+  "static_rating_used_for_mini4wd_N": 131,
+  "seat": {
+   "pocket_diameter_mm": 22.15,
+   "shoulder_ring_inner_radius_mm": 9.75,
+   "ring_width_mm": 1.32,
+   "hub_shoulder_radius_mm": 5.5,
+   "inner_ring_outer_radius_mm": 6.05,
+   "note": "608 ring diameters from memory of the catalogues, measure the bearings bought"
+  },
+  "slack_assumed_mm": 0.02,
+  "axes": {
+   "arm shaft lower": {
+    "bearing_span_mm": 41.0,
+    "loads_N": {
+     "10 N across the arm plane at full reach": 117,
+     "balance line x 1.5, behind the rear plate": 149,
+     "cable on the sector": 31,
+     "link force, in front of the front plate": 13
+    },
+    "worst_bearing_N": 311,
+    "factor_608": 4.4,
+    "factor_mini4wd_850": 0.42,
+    "pocket_stress_MPa": 2.02,
+    "lever_to_handle_mm": 480,
+    "handle_play_mm_without_preload": 0.47,
+    "preload": "proximal hub clamp in front, balance lever hub and a printed washer behind, pushed together on the inner races"
+   },
+   "arm shaft upper": {
+    "bearing_span_mm": 41.0,
+    "loads_N": {
+     "10 N across the arm plane at full reach": 117,
+     "balance line x 1.5, behind the rear plate": 149,
+     "cable on the sector": 63,
+     "link force, in front of the front plate": 13
+    },
+    "worst_bearing_N": 343,
+    "factor_608": 4.0,
+    "factor_mini4wd_850": 0.38,
+    "pocket_stress_MPa": 2.23,
+    "lever_to_handle_mm": 480,
+    "handle_play_mm_without_preload": 0.47,
+    "preload": "proximal hub clamp in front, balance lever hub and a printed washer behind, pushed together on the inner races"
+   },
+   "elbow pins": {
+    "bearing_span_mm": 9.0,
+    "loads_N": {
+     "10 N across the arm plane at the handle": 311,
+     "link force": 12
+    },
+    "worst_bearing_N": 324,
+    "factor_608": 4.2,
+    "factor_mini4wd_850": 0.4,
+    "pocket_stress_MPa": 2.1,
+    "lever_to_handle_mm": 280,
+    "handle_play_mm_without_preload": 1.24,
+    "preload": "M8 nut on the inner races through printed washers, held by thread locker"
+   },
+   "handle joint (distal_upper on the handle bolt)": {
+    "bearing_span_mm": 9.0,
+    "loads_N": {
+     "10 N at the gimbal centre": 170,
+     "link force": 12
+    },
+    "worst_bearing_N": 183,
+    "factor_608": 7.5,
+    "factor_mini4wd_850": 0.72,
+    "pocket_stress_MPa": 1.19,
+    "lever_to_handle_mm": 153,
+    "handle_play_mm_without_preload": 0.68,
+    "preload": "the handle bolt: one nut behind the A hub loads this pair and the A pair"
+   },
+   "gimbal A": {
+    "bearing_span_mm": 9.0,
+    "loads_N": {
+     "10 N at the gimbal centre": 128
+    },
+    "worst_bearing_N": 128,
+    "factor_608": 10.7,
+    "factor_mini4wd_850": 1.02,
+    "pocket_stress_MPa": 0.83,
+    "lever_to_handle_mm": 115,
+    "handle_play_mm_without_preload": 0.51,
+    "preload": "the same nut"
+   },
+   "gimbal B": {
+    "bearing_span_mm": 9.0,
+    "loads_N": {
+     "10 N at the gimbal centre": 63
+    },
+    "worst_bearing_N": 63,
+    "factor_608": 21.8,
+    "factor_mini4wd_850": 2.09,
+    "pocket_stress_MPa": 0.41,
+    "lever_to_handle_mm": 56,
+    "handle_play_mm_without_preload": 0.25,
+    "preload": "M8 nut on the inner race"
+   },
+   "gimbal C": {
+    "bearing_span_mm": 9.0,
+    "loads_N": {
+     "10 N at the middle of the grip": 89
+    },
+    "worst_bearing_N": 89,
+    "factor_608": 15.4,
+    "factor_mini4wd_850": 1.47,
+    "pocket_stress_MPa": 0.58,
+    "lever_to_handle_mm": 80,
+    "handle_play_mm_without_preload": 0.36,
+    "preload": "M8 nut on the inner race"
+   },
+   "yaw (tower)": {
+    "bearing_span_mm": 93.0,
+    "loads_N": {
+     "10 N at the hand and the weight of tower and arms off the axis": 93,
+     "cable on the yaw sector": 81
+    },
+    "worst_bearing_N": 174,
+    "factor_608": 7.9,
+    "factor_mini4wd_850": 0.75,
+    "pocket_stress_MPa": 1.13,
+    "lever_to_handle_mm": 440,
+    "handle_play_mm_without_preload": 0.19,
+    "preload": "pedestal hub on the upper inner race and a printed collar with two set screws under the lower one; set with the unit standing on the shaft end",
+    "tower_and_arms_kg": 3.12,
+    "axial_on_upper_bearing_N": 31,
+    "moment_Nm": 8.6
+   }
+  },
+  "proximal_clamp": {
+   "ring_wall_mm": 3.5,
+   "hinge_length_mm": 5.9,
+   "jaw_closes_mm": 0.15,
+   "bolt_force_to_close_N": 59,
+   "strain_percent": 0.52,
+   "turn_of_a_loose_D_bore_deg": 2.2,
+   "handle_mm_for_that_turn": 18.1,
+   "note": "a D-bore 0.1 mm loose on the round lets the shaft turn until a corner of the flat meets the bore; the clamp, or a set screw on the flat, takes that out"
+  },
+  "preload_guide_N": [
+   20,
+   50
+  ],
+  "axial_static_limit_N": 685
+ },
+ "snaps": {
+  "motor board nest": {
+   "beam_length_thickness_height_mm": [
+    24.8,
+    0.8,
+    2.75
+   ],
+   "pushed_back_mm": 0.45,
+   "strain_percent": 0.7,
+   "limit_percent": 1.5,
+   "force_N": 2.0,
+   "board_play_along_the_axis_mm": 0.15,
+   "note": "the beam lies along the print layers and is printed as a bridge; a board more than 0.2 mm narrower than 16 mm is held by the fixed lip alone"
+  },
+  "gimbal cap nest": {
+   "beam_length_thickness_height_mm": [
+    19.9,
+    0.8,
+    2.75
+   ],
+   "pushed_back_mm": 0.45,
+   "strain_percent": 1.09,
+   "limit_percent": 1.5,
+   "force_N": 3.8,
+   "board_play_along_the_axis_mm": 0.15,
+   "note": "the beam lies along the print layers and is printed as a bridge; a board more than 0.2 mm narrower than 16 mm is held by the fixed lip alone"
+  },
+  "cover": {
+   "lugs": 4,
+   "rib_under_lug_mm2": 16.2,
+   "lift_by_the_cover_N": 91,
+   "each_side_wall_spreads_mm": 1.0,
+   "slide_mm": 10.0,
+   "note": "the four lugs carry the unit if it is lifted by the cover; the two ridges only keep the cover from sliding back, and a firm pull to the rear takes it off"
+  },
+  "yaw_collar": {
+   "set_screws": 2,
+   "screw_force_assumed_N": 250.0,
+   "friction_tip_plus_bore": 0.4,
+   "holds_N": 200,
+   "base_hangs_on_it_if_lifted_by_the_tower_N": 59,
+   "factor": 3.4,
+   "note": "an estimate, not a test: the collar only has friction on the shaft, as the pedestal hub above it; a 2.5 mm dimple drilled in the flat under the screw would make it positive"
+  }
+ },
+ "fasteners": {
+  "rows": [
+   {
+    "where": "gimbal caps to their hubs",
+    "size": "M2 / M3 x 10",
+    "d13": 6,
+    "d14": 3
+   },
+   {
+    "where": "MT6701 boards in the gimbal caps",
+    "size": "M2",
+    "d13": 6,
+    "d14": 0
+   },
+   {
+    "where": "MT6701 boards at the motors",
+    "size": "M2",
+    "d13": 6,
+    "d14": 0
+   },
+   {
+    "where": "chassis halves",
+    "size": "M3",
+    "d13": 6,
+    "d14": 4
+   },
+   {
+    "where": "chassis to the pedestal",
+    "size": "M3",
+    "d13": 4,
+    "d14": 4
+   },
+   {
+    "where": "tower cover",
+    "size": "M3",
+    "d13": 2,
+    "d14": 0
+   },
+   {
+    "where": "motor cups",
+    "size": "M3",
+    "d13": 6,
+    "d14": 6
+   },
+   {
+    "where": "cable anchors on the sectors",
+    "size": "M3",
+    "d13": 6,
+    "d14": 6
+   },
+   {
+    "where": "drums on the motor shafts",
+    "size": "M3 set screw",
+    "d13": 6,
+    "d14": 6
+   },
+   {
+    "where": "set screws on the D flats (sectors, levers, yaw collar)",
+    "size": "M3 set screw",
+    "d13": 5,
+    "d14": 7
+   },
+   {
+    "where": "balance rails to the rear plate",
+    "size": "M3",
+    "d13": 6,
+    "d14": 4
+   },
+   {
+    "where": "balance pulley ears",
+    "size": "M3",
+    "d13": 2,
+    "d14": 0
+   },
+   {
+    "where": "proximal hub clamps",
+    "size": "M3 x 20",
+    "d13": 4,
+    "d14": 4
+   },
+   {
+    "where": "pedestal hub on the yaw shaft",
+    "size": "M3 x 12",
+    "d13": 4,
+    "d14": 4
+   },
+   {
+    "where": "lid posts through the steel plate",
+    "size": "M3 x 25",
+    "d13": 4,
+    "d14": 4
+   },
+   {
+    "where": "motors",
+    "size": "M4",
+    "d13": 6,
+    "d14": 6
+   },
+   {
+    "where": "end stops",
+    "size": "M4",
+    "d13": 3,
+    "d14": 0
+   },
+   {
+    "where": "balance pins, pulley axles and tension screws",
+    "size": "M4",
+    "d13": 6,
+    "d14": 6
+   },
+   {
+    "where": "counterweight",
+    "size": "M4 x 80",
+    "d13": 2,
+    "d14": 2
+   },
+   {
+    "where": "pins of the joints",
+    "size": "M8",
+    "d13": 5,
+    "d14": 5
+   }
+  ],
+  "total_d13": 95,
+  "total_d14": 71,
+  "m2_d13": 18,
+  "m2_d14": 0,
+  "nuts_d13": 31,
+  "nuts_d14": 30,
+  "bought_parts_now_printed": [
+   "8 mm shaft collar"
+  ],
+  "note": "nuts: three M4 stop nuts are gone, two M3 nuts came with the printed collar"
+ },
+ "must_collide": [
+  {
+   "test": "lower joint 0 deg past its range (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "lower joint 6 deg past its range",
+   "blocked": true,
+   "note": "shared volume 89.0 mm3 (d14: the edge of the sector against the block, the smaller of the two ends)"
+  },
+  {
+   "test": "lower joint 15 deg past its range",
+   "blocked": true,
+   "note": "shared volume 356.2 mm3 (d14: the edge of the sector against the block, the smaller of the two ends)"
+  },
+  {
+   "test": "upper joint 0 deg past its range (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "upper joint 6 deg past its range",
+   "blocked": true,
+   "note": "shared volume 89.0 mm3 (d14: the edge of the sector against the block, the smaller of the two ends)"
+  },
+  {
+   "test": "upper joint 15 deg past its range",
+   "blocked": true,
+   "note": "shared volume 356.2 mm3 (d14: the edge of the sector against the block, the smaller of the two ends)"
+  },
+  {
+   "test": "yaw 0 deg past +-40 (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "yaw 6 deg past +-40",
+   "blocked": true,
+   "note": "shared volume 73.5 mm3 (d14: the edge of the yaw sector against the block under the lid, the smaller of the two ends)"
+  },
+  {
+   "test": "yaw 15 deg past +-40",
+   "blocked": true,
+   "note": "shared volume 294.0 mm3 (d14: the edge of the yaw sector against the block under the lid, the smaller of the two ends)"
+  },
+  {
+   "test": "cover shifted (1.0, 0, 0) mm against the chassis",
+   "blocked": true,
+   "note": "shared volume 902.4 mm3 (0.3 mm gap)"
+  },
+  {
+   "test": "cover shifted (-1.0, 0, 0) mm against the chassis",
+   "blocked": true,
+   "note": "shared volume 902.4 mm3 (0.3 mm gap)"
+  },
+  {
+   "test": "cover shifted (0, -1.0, 0) mm against the chassis",
+   "blocked": true,
+   "note": "shared volume 655.4 mm3 (0.3 mm gap)"
+  },
+  {
+   "test": "cover lifted 1 mm",
+   "blocked": true,
+   "note": "shared volume 54.8 mm3 (its ribs are 0.2 mm under the chassis lugs)"
+  },
+  {
+   "test": "cover pulled 2 mm back",
+   "blocked": true,
+   "note": "shared volume 25.9 mm3 (its ridges are 0.2 mm in front of the chassis ridges)"
+  },
+  {
+   "test": "cover 10 mm back, on its way down in 5 mm steps from 250 mm up (must NOT touch)",
+   "blocked": true,
+   "note": "largest shared volume 0.0 mm3"
+  },
+  {
+   "test": "cover on the pedestal, before it meets the ridges (must NOT touch)",
+   "blocked": true,
+   "note": "largest shared volume 0.0 mm3"
+  },
+  {
+   "test": "rear half of the chassis shifted (1.0, 0, 0) mm against the front half",
+   "blocked": true,
+   "note": "shared volume 428.1 mm3 (the lap round the wall and the four dowels)"
+  },
+  {
+   "test": "rear half of the chassis shifted (0, 1.0, 0) mm against the front half",
+   "blocked": true,
+   "note": "shared volume 328.5 mm3 (the lap round the wall and the four dowels)"
+  },
+  {
+   "test": "lower motor board 1 mm off its seat",
+   "blocked": true,
+   "note": "shared volume 8.1 mm3 (the fixed lip and the latch are 0.15 mm over the board)"
+  },
+  {
+   "test": "upper motor board 1 mm off its seat",
+   "blocked": true,
+   "note": "shared volume 8.1 mm3 (the fixed lip and the latch are 0.15 mm over the board)"
+  },
+  {
+   "test": "yaw motor board 1 mm off its seat",
+   "blocked": true,
+   "note": "shared volume 8.1 mm3 (the fixed lip and the latch are 0.15 mm over the board)"
+  },
+  {
+   "test": "gimbal board 1 mm off its seat in the cap",
+   "blocked": true,
+   "note": "shared volume 8.4 mm3 (the fixed lip and the latch)"
+  },
+  {
+   "test": "gimbal board at home in the cap (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.00 mm3"
+  },
+  {
+   "test": "cap A lifted 1 mm off its hub",
+   "blocked": true,
+   "note": "shared volume 3.6 mm3 (the hook is 0.3 mm under its notch)"
+  },
+  {
+   "test": "cap A at home on its hub (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.00 mm3"
+  },
+  {
+   "test": "cap B lifted 1 mm off its hub",
+   "blocked": true,
+   "note": "shared volume 4.6 mm3 (the hook is 0.3 mm under its notch)"
+  },
+  {
+   "test": "cap B at home on its hub (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.00 mm3"
+  },
+  {
+   "test": "cap C lifted 1 mm off its hub",
+   "blocked": true,
+   "note": "shared volume 3.6 mm3 (the hook is 0.3 mm under its notch)"
+  },
+  {
+   "test": "cap C at home on its hub (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.00 mm3"
+  },
+  {
+   "test": "gimbal A 0 deg past +-110 (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "gimbal A 6 deg past +-110",
+   "blocked": true,
+   "note": "shared volume 3.6 mm3 (A yoke web against the block on the distal_low disc)"
+  },
+  {
+   "test": "gimbal B 0 deg past +-70 (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "gimbal B 6 deg past +-70",
+   "blocked": true,
+   "note": "shared volume 3.9 mm3 (inner yoke arm against the block under the A yoke plate)"
+  },
+  {
+   "test": "lower drum 1.5 mm toward its encoder board",
+   "blocked": true,
+   "note": "shared volume 3.8 mm3 (1.25 mm to the lips that hold the board, 1.5 mm from the magnet to the chip)"
+  },
+  {
+   "test": "upper drum 1.5 mm toward its encoder board",
+   "blocked": true,
+   "note": "shared volume 2.8 mm3 (1.25 mm to the lips that hold the board, 1.5 mm from the magnet to the chip)"
+  },
+  {
+   "test": "yaw drum 1.5 mm toward its encoder board",
+   "blocked": true,
+   "note": "shared volume 2.8 mm3 (1.25 mm to the lips that hold the board, 1.5 mm from the magnet to the chip)"
+  },
+  {
+   "test": "arm shaft 0 front bearing 1 mm past its shoulder",
+   "blocked": true,
+   "note": "shared volume 81.4 mm3 (1 mm ring under the outer ring)"
+  },
+  {
+   "test": "arm shaft 0 front bearing: housing against the inner race (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "arm shaft 0 rear bearing 1 mm past its shoulder",
+   "blocked": true,
+   "note": "shared volume 81.4 mm3 (1 mm ring under the outer ring)"
+  },
+  {
+   "test": "arm shaft 0 rear bearing: housing against the inner race (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "arm shaft 1 front bearing 1 mm past its shoulder",
+   "blocked": true,
+   "note": "shared volume 81.4 mm3 (1 mm ring under the outer ring)"
+  },
+  {
+   "test": "arm shaft 1 front bearing: housing against the inner race (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "arm shaft 1 rear bearing 1 mm past its shoulder",
+   "blocked": true,
+   "note": "shared volume 81.4 mm3 (1 mm ring under the outer ring)"
+  },
+  {
+   "test": "arm shaft 1 rear bearing: housing against the inner race (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "yaw lower bearing 1 mm past its shoulder",
+   "blocked": true,
+   "note": "shared volume 81.4 mm3 (1 mm ring under the outer ring)"
+  },
+  {
+   "test": "yaw lower bearing: housing against the inner race (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "yaw upper bearing 1 mm past its shoulder",
+   "blocked": true,
+   "note": "shared volume 81.4 mm3 (1 mm ring under the outer ring)"
+  },
+  {
+   "test": "yaw upper bearing: housing against the inner race (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "pedestal 0.5 mm down on the upper yaw bearing",
+   "blocked": true,
+   "note": "shared volume 19.8 mm3 (its hub stands on the inner race)"
+  },
+  {
+   "test": "pedestal 0.5 mm down against the lid (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "proximal hub 0.5 mm inward on the front bearing",
+   "blocked": true,
+   "note": "shared volume 21.4 mm3 (its shoulder is on the inner race)"
+  },
+  {
+   "test": "balance lever hub 1.5 mm forward on the rear bearing",
+   "blocked": true,
+   "note": "shared volume 126.8 mm3 (a 1 mm printed washer is between them)"
+  },
+  {
+   "test": "yaw collar 0.5 mm up on the lower yaw bearing",
+   "blocked": true,
+   "note": "shared volume 23.1 mm3 (d14: its boss is on the inner race)"
+  },
+  {
+   "test": "yaw collar against the outer ring and the tray (must NOT touch)",
+   "blocked": true,
+   "note": "shared volume 0.0 mm3"
+  },
+  {
+   "test": "chassis pushed 0.5 mm down into the pedestal",
+   "blocked": true,
+   "note": "shared volume 3813.1 mm3 (it stands on the top plate)"
+  }
+ ],
+ "balance_clearance": [
+  {
+   "joint": "lower",
+   "tyre_mm": 49.8,
+   "post_mm": 44.1,
+   "line_post_mm": 8.2,
+   "lever_strip_mm": 33.0
+  },
+  {
+   "joint": "upper",
+   "tyre_mm": 15.0,
+   "post_mm": 9.5,
+   "line_post_mm": 6.1,
+   "lever_strip_mm": 2.0
+  }
+ ],
+ "force": {
+  "grid": "9 x 9 less the cut corner, 98 points",
+  "force_N": 10.0,
+  "joint_torque_worst_Nm": 3.27,
+  "joint_torque_from_gravity_worst_Nm": 1.2,
+  "worst_at_plane_mm": [
+   420,
+   437
+  ],
+  "motor_torque_worst_Nm": 0.378,
+  "motor_current_worst_A": 12.6,
+  "motor_current_gravity_only_worst_A": 4.9,
+  "with_springs": {
+   "joint_torque_from_gravity_worst_Nm": 0.088,
+   "motor_current_gravity_only_worst_A": 0.78,
+   "motor_current_worst_A": 9.2,
+   "note": "nominal springs of force.balance.nominal; motor friction alone is 0.45 A"
+  },
+  "balance": {
+   "nominal": [
+    {
+     "joint": "lower",
+     "hole_mm": 20.0,
+     "k_N_per_mm": 0.6,
+     "L0_mm": -4.5,
+     "gravity_torque_left_worst_Nm": 0.088,
+     "line_force_N": [
+      52,
+      67
+     ],
+     "line_travel_mm": 26.2
+    },
+    {
+     "joint": "upper",
+     "hole_mm": 30.0,
+     "k_N_per_mm": 0.6,
+     "L0_mm": 19.0,
+     "gravity_torque_left_worst_Nm": 0.088,
+     "line_force_N": [
+      20,
+      47
+     ],
+     "line_travel_mm": 45.7
+    }
+   ],
+   "table": [
+    {
+     "k_N_per_mm": 0.3,
+     "lower": {
+      "hole_mm": 35.0,
+      "gravity_torque_left_Nm": 0.107,
+      "current_A": 0.85,
+      "line_force_N": [
+       31,
+       43
+      ],
+      "stretch_without_initial_tension_mm": 144
+     },
+     "upper": {
+      "hole_mm": 20.0,
+      "gravity_torque_left_Nm": 0.18,
+      "current_A": 1.12,
+      "line_force_N": [
+       47,
+       56
+      ],
+      "stretch_without_initial_tension_mm": 186
+     }
+    },
+    {
+     "k_N_per_mm": 0.4,
+     "lower": {
+      "hole_mm": 30.0,
+      "gravity_torque_left_Nm": 0.089,
+      "current_A": 0.78,
+      "line_force_N": [
+       35,
+       50
+      ],
+      "stretch_without_initial_tension_mm": 124
+     },
+     "upper": {
+      "hole_mm": 35.0,
+      "gravity_torque_left_Nm": 0.137,
+      "current_A": 0.96,
+      "line_force_N": [
+       17,
+       39
+      ],
+      "stretch_without_initial_tension_mm": 97
+     }
+    },
+    {
+     "k_N_per_mm": 0.5,
+     "lower": {
+      "hole_mm": 25.0,
+      "gravity_torque_left_Nm": 0.088,
+      "current_A": 0.78,
+      "line_force_N": [
+       41,
+       57
+      ],
+      "stretch_without_initial_tension_mm": 114
+     },
+     "upper": {
+      "hole_mm": 35.0,
+      "gravity_torque_left_Nm": 0.089,
+      "current_A": 0.78,
+      "line_force_N": [
+       14,
+       42
+      ],
+      "stretch_without_initial_tension_mm": 83
+     }
+    },
+    {
+     "k_N_per_mm": 0.6,
+     "lower": {
+      "hole_mm": 20.0,
+      "gravity_torque_left_Nm": 0.088,
+      "current_A": 0.78,
+      "line_force_N": [
+       52,
+       67
+      ],
+      "stretch_without_initial_tension_mm": 112
+     },
+     "upper": {
+      "hole_mm": 30.0,
+      "gravity_torque_left_Nm": 0.088,
+      "current_A": 0.78,
+      "line_force_N": [
+       20,
+       47
+      ],
+      "stretch_without_initial_tension_mm": 78
+     }
+    },
+    {
+     "k_N_per_mm": 0.8,
+     "lower": {
+      "hole_mm": 20.0,
+      "gravity_torque_left_Nm": 0.106,
+      "current_A": 0.84,
+      "line_force_N": [
+       49,
+       70
+      ],
+      "stretch_without_initial_tension_mm": 88
+     },
+     "upper": {
+      "hole_mm": 25.0,
+      "gravity_torque_left_Nm": 0.082,
+      "current_A": 0.75,
+      "line_force_N": [
+       26,
+       56
+      ],
+      "stretch_without_initial_tension_mm": 70
+     }
+    },
+    {
+     "k_N_per_mm": 1.0,
+     "lower": {
+      "hole_mm": 20.0,
+      "gravity_torque_left_Nm": 0.128,
+      "current_A": 0.93,
+      "line_force_N": [
+       47,
+       73
+      ],
+      "stretch_without_initial_tension_mm": 73
+     },
+     "upper": {
+      "hole_mm": 20.0,
+      "gravity_torque_left_Nm": 0.085,
+      "current_A": 0.77,
+      "line_force_N": [
+       37,
+       67
+      ],
+      "stretch_without_initial_tension_mm": 67
+     }
+    },
+    {
+     "k_N_per_mm": 1.2,
+     "lower": {
+      "hole_mm": 20.0,
+      "gravity_torque_left_Nm": 0.152,
+      "current_A": 1.01,
+      "line_force_N": [
+       44,
+       76
+      ],
+      "stretch_without_initial_tension_mm": 63
+     },
+     "upper": {
+      "hole_mm": 20.0,
+      "gravity_torque_left_Nm": 0.109,
+      "current_A": 0.85,
+      "line_force_N": [
+       34,
+       69
+      ],
+      "stretch_without_initial_tension_mm": 58
+     }
+    }
+   ]
+  },
+  "stall_fraction": 0.53,
+  "yaw_reach_mm": 440,
+  "yaw_torque_Nm": 4.4,
+  "yaw_motor_torque_Nm": 0.398,
+  "yaw_motor_current_A": 13.3,
+  "ratios": {
+   "pitch": 9.97,
+   "yaw": 12.72
+  }
+ },
+ "tipping": {
+  "mass_kg": 9.26,
+  "turning_mass_kg": 3.12,
+  "cg_world_mm": [
+   -8.9,
+   -5.4
+  ],
+  "cg_sideways_range_mm": [
+   -18.3,
+   10.7
+  ],
+  "cg_front_back_range_mm": [
+   -29.8,
+   12.2
+  ],
+  "support_mm": {
+   "front": 91.5,
+   "back": -149.5,
+   "half_width": 91.5
+  },
+  "worst_margin_mm": 24.0,
+  "worst": {
+   "case": "10 N diagonal",
+   "handle_plane_mm": [
+    420,
+    437
+   ],
+   "yaw_deg": 40.0
+  },
+  "by_case": {
+   "10 N down": {
+    "margin_mm": 33.2,
+    "handle_plane_mm": [
+     440,
+     177
+    ],
+    "yaw_deg": -40.0
+   },
+   "10 N up": {
+    "margin_mm": 59.9,
+    "handle_plane_mm": [
+     440,
+     388
+    ],
+    "yaw_deg": 40.0
+   },
+   "10 N away from the tower": {
+    "margin_mm": 27.8,
+    "handle_plane_mm": [
+     420,
+     437
+    ],
+    "yaw_deg": -40.0
+   },
+   "10 N toward the tower": {
+    "margin_mm": 47.3,
+    "handle_plane_mm": [
+     190,
+     437
+    ],
+    "yaw_deg": 40.0
+   },
+   "10 N sideways": {
+    "margin_mm": 24.7,
+    "handle_plane_mm": [
+     420,
+     437
+    ],
+    "yaw_deg": 40.0
+   },
+   "10 N diagonal": {
+    "margin_mm": 24.0,
+    "handle_plane_mm": [
+     420,
+     437
+    ],
+    "yaw_deg": 40.0
+   }
+  },
+  "stable_without_clamp": true,
+  "ballast_plate_kg": 2.68,
+  "note": "world x is sideways (the arms are at -x), world y is front (+) and back (-); negative margin: the centre of pressure leaves the pad and the unit tips"
+ },
+ "stress": [
+  {
+   "part": "proximal hub on the D flat",
+   "load": "3.27 N m",
+   "stress_MPa": 14.6,
+   "limit_MPa": 50.0,
+   "factor": 3.4,
+   "note": "bearing stress of the flat on PLA; d13: the clamp holds the flat seated"
+  },
+  {
+   "part": "upper pitch sector hub on the D flat",
+   "load": "3.27 N m",
+   "stress_MPa": 19.0,
+   "limit_MPa": 50.0,
+   "factor": 2.6,
+   "note": "as the proximal hub, 12.3 mm long; d14: the flat is 1 mm deep (0.5 before)"
+  },
+  {
+   "part": "yaw sector hub on the D flat",
+   "load": "4.4 N m",
+   "stress_MPa": 12.6,
+   "limit_MPa": 50.0,
+   "factor": 4.0,
+   "note": "as the proximal hub, 25.0 mm long; d14: the flat is 1 mm deep (0.5 before)"
+  },
+  {
+   "part": "pedestal hub on the D flat",
+   "load": "4.4 N m",
+   "stress_MPa": 11.5,
+   "limit_MPa": 50.0,
+   "factor": 4.4,
+   "note": "as the proximal hub, 27.4 mm long; d14: the flat is 1 mm deep (0.5 before)"
+  },
+  {
+   "part": "lower stop block on the front plate",
+   "load": "121 N at r 27 mm",
+   "stress_MPa": 2.6,
+   "limit_MPa": 25.0,
+   "factor": 9.7,
+   "note": "bending at the root of the block, across the print layers (half of 50 MPa); the sector edge bears on 63 mm2 at 1.9 MPa; joint torque at full motor torque, no impact"
+  },
+  {
+   "part": "upper stop block on the rear plate",
+   "load": "121 N at r 27 mm",
+   "stress_MPa": 0.6,
+   "limit_MPa": 25.0,
+   "factor": 43.9,
+   "note": "bending at the root of the block, across the print layers (half of 50 MPa); the sector edge bears on 63 mm2 at 1.9 MPa; joint torque at full motor torque, no impact"
+  },
+  {
+   "part": "yaw stop block under the lid",
+   "load": "169 N at r 26 mm",
+   "stress_MPa": 6.0,
+   "limit_MPa": 25.0,
+   "factor": 4.2,
+   "note": "bending at the root of the block, across the print layers (half of 50 MPa); the sector edge bears on 54 mm2 at 3.1 MPa; joint torque at full motor torque, no impact"
+  },
+  {
+   "part": "balance lever hub on the D flat",
+   "load": "1.50 N m",
+   "stress_MPa": 9.7,
+   "limit_MPa": 50.0,
+   "factor": 5.1,
+   "note": "as the proximal hub, 11 mm long"
+  },
+  {
+   "part": "balance pin M4 at the lever face",
+   "load": "102 N x 7.5 mm",
+   "stress_MPa": 229.1,
+   "limit_MPa": 640.0,
+   "factor": 2.8,
+   "note": "steel 8.8, line force x 1.5 for a stiffer spring"
+  },
+  {
+   "part": "pitch sector plate",
+   "load": "cable 45 N",
+   "stress_MPa": 0.47,
+   "limit_MPa": 50.0,
+   "factor": 105.7,
+   "note": "shear across the plate, x3 for the holes"
+  },
+  {
+   "part": "proximal link at the hub",
+   "load": "3.27 N m",
+   "stress_MPa": 1.4,
+   "limit_MPa": 50.0,
+   "factor": 36.7,
+   "note": "bending, solid section"
+  },
+  {
+   "part": "handle bolt M8 at the distal_low disc",
+   "load": "10 N x 124 mm",
+   "stress_MPa": 46.7,
+   "limit_MPa": 640.0,
+   "factor": 13.7,
+   "note": "steel 8.8, bending at the thread root"
+  },
+  {
+   "part": "A hub: 608 pockets in PLA",
+   "load": "133 N on one bearing",
+   "stress_MPa": 0.86,
+   "limit_MPa": 20.0,
+   "factor": 23.2,
+   "note": "couple of the two bearings, projected area"
+  },
+  {
+   "part": "A yoke plate at the web",
+   "load": "10 N x 107 mm",
+   "stress_MPa": 0.7,
+   "limit_MPa": 50.0,
+   "factor": 71.6,
+   "note": "bending, solid section (print it 100 % or 6 walls)"
+  }
+ ]
+}

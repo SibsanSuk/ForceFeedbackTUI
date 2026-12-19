@@ -1,8 +1,8 @@
-"""Section through the three motor encoders of the desk unit (d12), as one SVG.
+"""Section through the three motor encoders of the desk unit (d12, snap nests since d14), as one SVG.
 
     .venv/bin/python cad/desk/encoder_section.py [out.svg]
 
-Each panel is cut through the motor axis and both board screws, drawn in the local frame of
+Each panel is cut through the motor axis, the fixed lip and the latch, drawn in the local frame of
 the encoder: the drum tip is at 0, the board is above it. For the two arm motors "above" is
 toward the front plate; for the yaw motor it is toward the base lid.
 """
@@ -35,9 +35,8 @@ def parts(k) -> list:
     else:
         fixed, drum = D.base_lid(), D.yaw_drum()
         shaft = D.motor(D.F_YAW, toward=-1).translate([*D.YAW_MOTOR, 0])
-    board, screws = (it[2] for it in D.enc_items(k))
-    return [("fixed", fixed), ("shaft", shaft), ("drum", drum), ("magnet", D.enc_magnet(k)), ("board", board),
-            ("screw", screws)]
+    board = D.enc_items(k)[0][2]
+    return [("fixed", fixed), ("shaft", shaft), ("drum", drum), ("magnet", D.enc_magnet(k)), ("board", board)]
 
 
 def section(m: Manifold, k) -> list:
@@ -49,7 +48,7 @@ def section(m: Manifold, k) -> list:
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else D.HERE.parent.parent / "docs" / "img" / "desk_encoder_section.svg"
     W = LEFT + 3 * PW + 3 * GAP
-    H = TOP + PH + 64
+    H = TOP + PH + 84
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.0f} {H:.0f}" font-family="sans-serif" font-size="13">',
          f'<rect width="{W:.0f}" height="{H:.0f}" fill="#ffffff"/>']
     titles = ("lower arm motor: board in the front plate", "upper arm motor: board on a post of the front plate",
@@ -78,7 +77,8 @@ def main():
         o.append(f'<rect x="{x0:.1f}" y="{TOP:.1f}" width="{PW:.1f}" height="{PH:.1f}" fill="none" stroke="#9aa0a8"/>')
         e = D.DRUM_TIP
         labels = [(fixed_name[k], (11.5, D.ENC_BACK + 1.0)), ("MT6701 board", (7.6, D.ENC_BACK - 0.8)),
-                  ("chip", (1.3, D.ENC_AIR + 0.5)), ("M2 screw", (D.ENC_HOLE + 1.5, D.ENC_AIR + 0.2)),
+                  ("chip", (1.3, D.ENC_AIR + 0.5)), ("fixed lip", (D.ENC_SIDE / 2 - 0.3, D.ENC_BACK - 2.2)),
+                  ("latch (bridge beam)", (-D.ENC_SIDE / 2 - 0.4, D.ENC_BACK - 0.6)),
                   (f"magnet {D.MAG_D:.0f} x {D.MAG_H} mm", (2.6, -1.4)), ("drum (printed)", (7.0, -3.4)),
                   ("motor shaft, 5 mm", (1.8, -8.0))]
         for j, (t, (u, v)) in enumerate(labels):
@@ -97,12 +97,14 @@ def main():
                          f'stroke-width="0.6" stroke-dasharray="3 2"/>')
             tx, ty = px(u + 0.5, (v1 if dv > 0 else v0) + dv)
             o.append(f'<text x="{tx:.1f}" y="{ty:.1f}" fill="#c0392b" font-size="13" font-weight="bold">{t}</text>')
-    note = (f"desk {D.VERSION}: section through the motor axis and both board screws, mm. Red: magnet face to chip "
-            f"{D.ENC_AIR + D.MAG_REC:.1f}, drum tip to screw heads {D.ENC_AIR + D.ENC_CHIP - D.ENC_HEAD[1]:.1f}, "
-            f"end of the steel shaft to the magnet {D.DRUM_TIP - D.MAG_REC - D.MAG_H:.1f}.")
-    o.append(f'<text x="{LEFT:.1f}" y="{TOP + PH + 26:.1f}">{note}</text>')
-    o.append(f'<text x="{LEFT:.1f}" y="{TOP + PH + 46:.1f}">Model only: nothing printed, the board size '
-             f'({D.ENC_SIDE:.0f} mm square, holes {2 * D.ENC_HOLE:.0f} mm apart) and the shaft length must be checked on the parts bought.</text>')
+    notes = (f"desk {D.VERSION}: section through the motor axis, the fixed lip and the latch, mm. No screws: the board goes under "
+             f"the fixed lip, then down past the latch, which springs back over it.",
+             f"Red: magnet face to chip {D.ENC_AIR + D.MAG_REC:.1f}, end of the steel shaft to the magnet "
+             f"{D.DRUM_TIP - D.MAG_REC - D.MAG_H:.1f}. Drum tip to the lips {D.ENC_BACK - D.NEST['rise']:.2f}.",
+             f"Model only: nothing printed, the board size ({D.ENC_SIDE:.0f} mm square, {D.ENC_PCB} mm thick) and the shaft length "
+             f"must be checked on the parts bought.")
+    for j, t in enumerate(notes):
+        o.append(f'<text x="{LEFT:.1f}" y="{TOP + PH + 26 + 20 * j:.1f}">{t}</text>')
     o.append('</svg>')
     out.write_text("\n".join(o), encoding="utf-8")
     print("wrote", out)

@@ -95,5 +95,8 @@ def main():
         shot(man, "encoder_yaw", False, e[2], (-0.5, -1.0, 0.75), 0.36, "desk_encoder_yaw")
     if "clamp_world_mm" in man:                          # d13: the clamp of the proximal hub on the arm shaft
         shot(man, "assembly", True, man["clamp_world_mm"], (-1.0, -0.2, 0.55), 0.15, "desk_clamp")
+    if "cover_on" in man:                                # d14: joints without screws
+        shot(man, "cover_on", False, [t[0], t[1], 270.0], tw(-1.0, 0.5, 0.12), 0.95, "desk_cover_on")
+        shot(man, "cap", False, (0.0, 0.0, 9.0), (0.12, -0.5, 1.0), 0.17, "desk_cap")
 
 main()

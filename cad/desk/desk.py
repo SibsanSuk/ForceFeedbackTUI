@@ -80,7 +80,7 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d13"
+VERSION = "d14"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
@@ -142,7 +142,7 @@ YAW_SEC_Z = 90.0                     # yaw sector plate bottom
 F_YAW = 77.0                         # yaw motor face (shaft up)
 
 BRG = P.BRG_POCKET
-D_FLAT = 0.5                         # 8 mm D-shaft: flat 0.5 mm deep (VERIFY on the bought shaft)
+D_FLAT = 1.0                         # 8 mm D-shaft: flat 1 mm deep (d14, it was 0.5: the sector hubs had a factor of 1.4)
 
 MASS_PLA = 1.24e-3 * 0.55            # g per mm3 of model: PLA at roughly 55 % fill on average
 
@@ -172,7 +172,7 @@ SEAT_R = 9.75                                 # 608: the outer ring face starts 
 HUB_R, ELB_R, PIN_R, END_R = 15.0, 17.0, 14.0, 17.0
 ARM_BRG = (0.0, REAR[1] - P.BRG_W)            # arm shaft bearings: depth of the front face of each
 YAW_BRG = (10.0, HB - P.BRG_W)                # yaw bearings: height of the bottom face of each
-COLLAR = dict(od=16.0, w=8.0)                 # 8 mm shaft collar with a set screw (VERIFY on the part bought)
+COLLAR = dict(r=10.7, w=8.0, boss=5.6, nut=7.4)   # d14: printed collar, two M3 set screws in captive nuts; the boss is on the inner race
 PED_SCREW_Z = (10.0, 22.0)                    # heights of the pedestal set screws above its bottom face
 CLAMP_X, CLAMP_Y = -8.5, 7.5                  # proximal hub clamp: bolt line and where the head sits
 CLAMP_RING = 7.6                              # outer radius of the thin ring round the shaft (wall 3.5 mm)
@@ -348,25 +348,91 @@ JOINTS = ((XJ, ZL), (XJ, ZU))
 MOTORS = ((XJ - C_P, ZL), (XJ - C_P, ZU))
 CH_SPLIT = 24.0                      # depth where the front and rear chassis halves meet
 CH_SCREWS = [(CH_X[0] + 7, CH_Y[0] + 7), (CH_X[1] - 7, CH_Y[0] + 7), (CH_X[0] + 7, CH_Y[1] - 7),
-             (CH_X[1] - 7, CH_Y[1] - 7), (CH_X[1] - 7, ZM), (CH_X[0] + 7, ZM)]
-STOP_R, STOP_OVER, STOP_NUT_R = 24.0, 3.0, 3.5
+             (CH_X[1] - 7, CH_Y[1] - 7)]             # d14: four (six in d1 to d13); the lap round the wall takes the shear
+LAP = dict(t=1.3, h=2.0, gap=0.15)   # d14: the inner part of the front wall rises into a rebate in the rear wall
+COVER_SLIDE = 10.0                   # d14: the cover goes down this far back, then slides forward under the lugs
+LUG = dict(z=((10.0, 16.0), (38.0, 44.0)), y=200.0, h=5.0, out=4.0, gap=0.2)   # lugs on both side walls, one per chassis half
+DETENT = dict(y=(152.0, 172.0), z=10.0, h=3.15)   # ridge on each side wall of the front half; the cover has its mate
 
 
-def _stop_angle(i):
-    """Link-frame angle of the stop screw of joint i: opposite the middle of the travel."""
+def cover_lug(k, grow=0.0) -> Manifold:
+    """Lug k (0 on the front half, 1 on the rear half) on both side walls of the chassis: the
+    ribs inside the cover slide under them. 45 deg on the side that is down in print."""
+    z0, z1 = LUG["z"][k]
+    y0, y1 = LUG["y"], LUG["y"] + LUG["h"]
+    m = Manifold()
+    for sgn, xw in ((-1, CH_X[0]), (1, CH_X[1])):
+        zs = (z0 - LUG["out"], z1) if k == 0 else (z0, z1 + LUG["out"])
+        root = box(*sorted((xw - sgn * 0.5, xw + sgn * 0.01)), y0, y1, *zs)
+        tip = box(*sorted((xw + sgn * (LUG["out"] - 0.01), xw + sgn * LUG["out"])), y0, y1, z0, z1)
+        m += Manifold.hull(root + tip)
+    return m
+
+
+def cover_ribs() -> Manifold:
+    """Ribs inside the cover, under the chassis lugs when the cover is home (plane frame)."""
+    y1 = LUG["y"] - LUG["gap"]
+    y0 = y1 - 4.0
+    m = Manifold()
+    for z0, z1 in LUG["z"]:
+        for sgn, xc in ((-1, CH_X[0] - G0), (1, CH_X[1] + G0)):
+            root = box(*sorted((xc + sgn * 0.5, xc - sgn * 0.01)), y0, y1, z0, z1 + LUG["out"])
+            tip = box(*sorted((xc - sgn * (LUG["out"] - 0.01), xc - sgn * LUG["out"])), y0, y1, z0, z1)
+            m += Manifold.hull(root + tip)
+    return m
+
+
+def _ridge(xw, sgn, zpk, steep_toward) -> Manifold:
+    """Ridge along y on a wall at x = xw, rising toward sgn. Its 45 deg face is the one that
+    holds, on the side `steep_toward` (+1 or -1 along z); the other face is the 30 deg lead-in."""
+    h = DETENT["h"]
+    lead = h / math.tan(math.radians(30.0))
+    st = 1.03 * h                             # a little steeper than 45 deg, so it prints either way up
+    za, zb = (zpk - st, zpk + lead) if steep_toward < 0 else (zpk - lead, zpk + st)
+    y0, y1 = DETENT["y"]
+    if steep_toward < 0:                      # 0.3 mm into the wall, along the same slopes
+        za, zb = za - 0.3 * st / h, zb + 0.3 * lead / h
+    else:
+        za, zb = za - 0.3 * lead / h, zb + 0.3 * st / h
+    pts = [(xw - sgn * 0.3, y, z) for y in (y0, y1) for z in (za, zb)] + [(xw + sgn * h, y, zpk) for y in (y0, y1)]
+    return Manifold.hull_points(pts)
+
+
+def detent_chassis() -> Manifold:
+    return _ridge(CH_X[0], -1, DETENT["z"] + DETENT["h"], -1) + _ridge(CH_X[1], 1, DETENT["z"] + DETENT["h"], -1)
+
+
+def detent_cover() -> Manifold:
+    """The cover's ridges end up in front of the chassis ridges: to slide back, they have to
+    climb the 45 deg faces, which spreads the two side walls of the cover by 1 mm each."""
+    zpk = DETENT["z"] + G0 - 0.3 - DETENT["h"]
+    return _ridge(CH_X[0] - G0, 1, zpk, 1) + _ridge(CH_X[1] + G0, -1, zpk, 1)
+STOP_OVER = 3.0                      # the stops meet this far past each end of the travel [deg]
+STOP_BLK = dict(r=(20.0, 34.0), w=24.0)   # d14: blocks the straight edges of the pitch sectors run into (no stop screws)
+
+
+def stop_faces(i):
+    """Plane angles of the two stop faces of joint i: where the straight edges of its sector
+    are STOP_OVER past each end of the travel. The sector never comes between hi and lo + 360."""
     lo, hi = PHI[i]
-    return 180.0 - (lo + hi) / 2 + 180.0
+    a0, a1 = arc_limits(i)
+    return a1 + hi + STOP_OVER, a0 + lo - STOP_OVER + 360.0
 
 
 def stop_blocks(i, z0, z1) -> Manifold:
-    """Blocks the stop nut of joint i meets STOP_OVER degrees past each end of its travel."""
-    lo, hi = PHI[i]
-    a = _stop_angle(i)
-    half = math.degrees(math.asin(STOP_NUT_R / STOP_R))
+    """d14: blocks on the plate that the straight edges of sector i run into, STOP_OVER past
+    each end of the travel. The edge is 5 mm of plate along 14 mm, loaded in its own plane, and
+    it replaces the M4 screw and nut of d1 to d13. Where the two blocks would nearly meet
+    they are one block."""
+    e1, e0 = stop_faces(i)
+    r0, r1 = STOP_BLK["r"]
+    w = STOP_BLK["w"]
     jx, jy = JOINTS[i]
-    b1 = pie(STOP_R + 6, a + hi + STOP_OVER + half, a + hi + STOP_OVER + half + 24, z0, z1, r_in=STOP_R - 6)
-    b2 = pie(STOP_R + 6, a + lo - STOP_OVER - half - 24, a + lo - STOP_OVER - half, z0, z1, r_in=STOP_R - 6)
-    return (b1 + b2).translate([jx, jy, 0])
+    if e0 - e1 < 2 * w + 10.0:
+        m = pie(r1, e1, e0, z0, z1, r_in=r0)
+    else:
+        m = pie(r1, e1, e1 + w, z0, z1, r_in=r0) + pie(r1, e0 - w, e0, z0, z1, r_in=r0)
+    return m.translate([jx, jy, 0])
 
 
 def chassis_front() -> Manifold:
@@ -377,9 +443,12 @@ def chassis_front() -> Manifold:
     s += _cover_shape(G0 - SKIN, 0, FRONT_T, r=COVER_R - COVER_T - SKIN, bottom=1.2)   # flange that fills the cover opening (d6)
     for jx, jy in JOINTS:
         s += cyl(15.0, FRONT_T - 0.1, 9.2, jx, jy)
-    s += stop_blocks(0, FRONT_T - 0.1, S1 - 0.6) + (chassis_feet(0, CH_SPLIT) ^ chassis_outline(0, CH_SPLIT))
+    s += stop_blocks(0, FRONT_T - 0.1, S1 + SEC_T - 0.5) + (chassis_feet(0, CH_SPLIT) ^ chassis_outline(0, CH_SPLIT))
     for x, y in CH_SCREWS:
         s += cyl(5.0, FRONT_T - 0.1, CH_SPLIT, x, y) ^ chassis_outline(0, CH_SPLIT)
+    s += chassis_outline(CH_SPLIT - 0.1, CH_SPLIT + LAP["h"], grow=-(WALL - LAP["t"])) - \
+        chassis_outline(CH_SPLIT - 1, CH_SPLIT + LAP["h"] + 1, grow=-WALL)                # d14: lap into the rear half
+    s += cover_lug(0) + detent_chassis()
     cut = Manifold()
     for jx, jy in JOINTS:
         cut += bearing_pocket(-1, ARM_BRG[0] + P.BRG_W, jx, jy) + cyl(SEAT_R, ARM_BRG[0] + P.BRG_W - 0.1, 9.3, jx, jy)   # d13: in from the front
@@ -387,10 +456,12 @@ def chassis_front() -> Manifold:
         cut += cyl(1.25, 10, CH_SPLIT + 1, x, y)                     # M3, tapped
     for k, (x, y) in enumerate(CH_SCREWS[:4]):
         cut += cyl(1.6, CH_SPLIT - 3, CH_SPLIT + 1, x + (4 if x < XJ else -4), y)   # dowel holes
-    post, post_cut = enc_seat(enc_tip(1) - FRONT_T + 0.1)             # d12: post under the upper board
+    post, post_cut, post_add = enc_seat(enc_tip(1) - FRONT_T + 0.1)   # d12: post under the upper board; d14: the board snaps in
     s += enc_place(post, 1)
-    cut += enc_place(post_cut, 1) + enc_place(enc_pocket(), 0)        # d12: the lower board lies in the plate
+    pk_cut, pk_add = enc_pocket()                                     # d12: the lower board lies in the plate
+    cut += enc_place(post_cut, 1) + enc_place(pk_cut, 0)
     s -= cut + chassis_feet_cut(0, CH_SPLIT)
+    s += enc_place(post_add, 1) + enc_place(pk_add, 0)
     # recessed logo ring around the lower joint: two grooves 0.4 mm deep
     for r in (40.0, 44.0):
         s -= cyl(r + 0.6, -1, 0.4, XJ, ZL) - cyl(r, -2, 1, XJ, ZL)
@@ -405,12 +476,14 @@ def chassis_rear() -> Manifold:
     s -= chassis_outline(CH_SPLIT - 1, REAR[0], grow=-WALL)
     for jx, jy in JOINTS:
         s += cyl(15.0, 38.8, REAR[0] + 0.1, jx, jy)
-    s += stop_blocks(1, S2 + SEC_T + 0.6, REAR[0] + 0.1) + (chassis_feet(CH_SPLIT, REAR[1]) ^ chassis_outline(CH_SPLIT, REAR[1]))
+    s += stop_blocks(1, S2 + 0.5, REAR[0] + 0.1) + (chassis_feet(CH_SPLIT, REAR[1]) ^ chassis_outline(CH_SPLIT, REAR[1]))
     for x, y in CH_SCREWS:
         s += cyl(5.0, CH_SPLIT, REAR[0] + 0.1, x, y) ^ chassis_outline(CH_SPLIT, REAR[1])
     for k, (x, y) in enumerate(CH_SCREWS[:4]):                         # dowels into the front half
         s += cyl(1.5, CH_SPLIT - 2.6, CH_SPLIT + 0.1, x + (4 if x < XJ else -4), y)
-    cut = Manifold()
+    s += cover_lug(1)
+    cut = chassis_outline(CH_SPLIT - 1, CH_SPLIT + LAP["h"] + 0.2, grow=-(WALL - LAP["t"] - LAP["gap"])) - \
+        chassis_outline(CH_SPLIT - 2, CH_SPLIT + LAP["h"] + 1, grow=-WALL - 0.6)          # d14: rebate for the lap of the front half
     for jx, jy in JOINTS:
         cut += bearing_pocket(ARM_BRG[1], REAR[1] + 1, jx, jy) + cyl(SEAT_R, 38.5, ARM_BRG[1] + 0.1, jx, jy)   # d13: in from the back
     mx, my = MOTORS[0]
@@ -509,8 +582,6 @@ def sector(i) -> Manifold:
     cut += P.nut_slot(7.5, 0, (hub[0] + hub[1]) / 2, hub[1] + 30)        # M3 set screw; d13: on the flat (it was 90 deg off)
     for ax, ay in anchors:
         cut += cyl(1.25, z0 - 1, post_top + 1, ax, ay)
-    sx, sy = polar(STOP_R, _stop_angle(i))
-    cut += cyl(2.2, z0 - 1, z1 + 1, sx, sy)
     for k in (-1, 1):
         hx, hy = polar(0.6 * SEC_R, mid + k * 22)
         cut += cyl(10, z0 - 1, z1 + 1, hx, hy)
@@ -520,17 +591,6 @@ def sector(i) -> Manifold:
 def anchor_points(i):
     a0, a1 = arc_limits(i)
     return [polar(SEC_R - 14, a0 - 10), polar(SEC_R - 14, a1 + 10)]
-
-
-def stop_screw(i) -> Manifold:
-    """M4 x 10 through the sector plate; the nut (lower joint) or the head (upper joint)
-    is on the side where the blocks are."""
-    x, y = polar(STOP_R, _stop_angle(i))
-    if i == 0:      # blocks on the front plate: nut on the front face of the plate
-        return cyl(STOP_NUT_R, S1 - 3.2, S1, x, y) + cyl(2.0, S1, S1 + SEC_T + 4, x, y) + \
-            cyl(3.5, S1 + SEC_T, S1 + SEC_T + 0.01, x, y)
-    return cyl(STOP_NUT_R, S2 + SEC_T, S2 + SEC_T + 3.2, x, y) + cyl(2.0, S2 - 4, S2 + SEC_T, x, y) + \
-        cyl(3.5, S2 - 4, S2, x, y)
 
 
 def drum(face: float, track) -> Manifold:
@@ -569,8 +629,7 @@ DRUM_TIP = 1.4 + (P.DRUM_FLANGE_R - 0.4 - P.DRUM_NECK_R) + 0.6      # end of the
 ENC_AIR = 1.4                                # drum tip to the chip face
 ENC_CHIP, ENC_PCB, ENC_SIDE, ENC_HOLE = 1.0, 1.6, 16.0, 6.5       # same board as in enc_cap
 ENC_BACK = ENC_AIR + ENC_CHIP + ENC_PCB      # drum tip to the back of the board
-ENC_HEAD = (1.9, 1.5)                        # M2 pan head radius and height
-ENC_SEAT = 9.5                               # half side of the post and of the pad
+NEST = dict(L=26.0, t=0.8, lip=0.45, fix=0.8, gap=0.9, relief=1.4, rise=ENC_PCB + 0.15 + 1.0)   # d14: snap nest of a board
 ENC_NAMES = ("lower", "upper", "yaw")
 
 
@@ -608,43 +667,65 @@ def menc_board() -> Manifold:
     return s
 
 
-def menc_screws(length) -> Manifold:
-    """Two M2 pan head screws through the board; the shank is drawn at the thread core."""
-    b0 = ENC_AIR + ENC_CHIP
-    m = Manifold()
-    for sy in (-1, 1):
-        m += cyl(ENC_HEAD[0], b0 - ENC_HEAD[1], b0, 0, sy * ENC_HOLE) + cyl(0.75, b0, b0 + length, 0, sy * ENC_HOLE)
-    return m
+def board_nest(L=None, clip=None) -> tuple:
+    """d14: how an MT6701 board is held without screws. Nest frame: the back of the board lies
+    on z = 0, the chip looks toward -z, the part that carries it is on the +z side (the bed
+    side in print). Returns (cut, add): `cut` opens the room for the board in a solid part,
+    `add` goes back in afterwards.
+      +y  a fixed lip the board is tucked under first
+      -y  a beam along the board edge, fixed at both ends, free underneath and behind: the
+          board pushes it back as it comes down and the lip on the beam snaps over it
+      +-x short walls at the two corners beside the fixed lip
+    The beam lies along the print layers and is printed as a bridge over the relief below it.
+    Its face is on the nominal board edge, so it holds the board against the fixed wall.
+    `clip` (a solid) limits everything to the inside of a cup."""
+    n = NEST
+    L = n["L"] if L is None else L
+    h = ENC_SIDE / 2
+    top, face = -n["rise"], -(ENC_PCB + 0.15)
+    yb, yw = -h, h + 0.1
+    room = box(-L / 2, L / 2, yb - n["t"] - n["gap"], yw, top - 6.0, 0.0)
+    relief = box(-L / 2 + 0.6, L / 2 - 0.6, yb - n["t"] - n["gap"], yb + 0.3, -0.01, n["relief"])
+    beam = box(-L / 2 - 0.05, L / 2 + 0.05, yb - n["t"], yb, top, 0.0)
+    lip = Manifold.hull(box(-4.0, 4.0, yb - 0.05, yb + n["lip"], face - 0.4, face) +
+                        box(-4.0, 4.0, yb - 0.05, yb + 0.01, top, top + 0.01))          # lead-in above, flat face on the board
+    fixed = box(-5.0, 5.0, yw - n["fix"], yw + 0.05, top, face)
+    walls = Manifold()
+    for sx in (-1, 1):
+        walls += box(*sorted((sx * (h + 0.1), sx * (L / 2 + 0.05))), 4.0, yw + 0.05, face + 0.15, 0.05)
+    add = beam + lip + fixed + walls
+    if clip is not None:
+        room, relief, add = room ^ clip, relief ^ clip, add ^ clip
+    return room + relief, add
 
 
-ENC_SCREW_L = (3.0, 6.0, 6.0)                # M2 x 3 into the front plate, M2 x 6 into the post and the lid
-
-
-def enc_pocket() -> Manifold:
-    """Cut in the inner face of the front plate for the lower board, with a slot for the wires
-    on the side away from the sector (local frame)."""
-    h = ENC_SIDE / 2 + 0.2
-    c = box(-h, h, -h, h, -2.0, ENC_BACK) + box(-h - 6.0, -h + 1, -3.5, 3.5, -2.0, ENC_BACK - 1.0)
-    for sy in (-1, 1):
-        c += cyl(0.8, ENC_BACK - 1, ENC_BACK + 2.0, 0, sy * ENC_HOLE)             # M2, tapped, 0.6 mm of skin left
-        c += cyl(ENC_HEAD[0] + 0.5, -2.0, ENC_AIR + ENC_CHIP, 0, sy * ENC_HOLE)    # the heads overhang the board edge
-    return c
+def enc_pocket() -> tuple:
+    """(cut, add) in the inner face of the front plate for the lower board, with a slot for
+    the wires on the side away from the sector (local frame)."""
+    cut, add = board_nest()
+    h = ENC_SIDE / 2
+    cut += box(-NEST["L"] / 2 - 5.0, -h + 1.0, -3.5, 3.5, -NEST["rise"] - 6.0, -1.0)
+    up = lambda m: m.translate([0, 0, ENC_BACK])                                    # noqa: E731
+    return up(cut), up(add)
 
 
 def enc_seat(z_far) -> tuple:
-    """Block that carries a board, from the back of the board to z_far, and its cuts (local frame)."""
-    h = ENC_SEAT
-    s = bbox(-h, h, -h, h, ENC_BACK, z_far, r=3.0, top=0.0, bottom=0.6)
-    c = box(-h - 1, -h + 3.0, -3.5, 3.5, ENC_BACK - 1, ENC_BACK + 1.6)             # room for the soldered wires
-    for sy in (-1, 1):
-        c += cyl(0.8, ENC_BACK - 1, ENC_BACK + 5.0, 0, sy * ENC_HOLE)             # M2, tapped
-    return s, c
+    """Block that carries a board, from the top of its lips to z_far, with its cut and the
+    parts that go back in (local frame)."""
+    n = NEST
+    h = ENC_SIDE / 2
+    x1 = n["L"] / 2 + 2.0
+    y0, y1 = -h - n["t"] - n["gap"] - 1.2, h + 0.1 + 1.8
+    s = bbox(-x1, x1, y0, y1, ENC_BACK - n["rise"], z_far, r=3.0, top=0.0, bottom=0.6)
+    cut, add = board_nest()
+    cut += box(-x1 - 1.0, -h + 1.0, -3.5, 3.5, -n["rise"] - 6.0, 0.0)               # the soldered wires leave here
+    up = lambda m: m.translate([0, 0, ENC_BACK])                                    # noqa: E731
+    return s, up(cut), up(add)
 
 
 def enc_items(k) -> list:
-    """Board and screws of encoder k in the plane frame (k = 0, 1) or the base frame (k = 2)."""
-    return [(f"encoder_m{k}", "pcb", enc_place(menc_board(), k)),
-            (f"enc_screw_m{k}", "steel", enc_place(menc_screws(ENC_SCREW_L[k]), k))]
+    """Board of encoder k in the plane frame (k = 0, 1) or the base frame (k = 2). d14: no screws."""
+    return [(f"encoder_m{k}", "pcb", enc_place(menc_board(), k))]
 
 
 def enc_magnet(k) -> Manifold:
@@ -792,31 +873,68 @@ BOLTS = dict(A=65.0, B=45.0, C=35.0)                         # bolt lengths unde
 
 
 def hub(h0) -> Manifold:
-    """Joint hub, local frame: axis z, two 608 from both ends, M2 holes for the cap."""
+    """Joint hub, local frame: axis z, two 608 from both ends (hub_cut also has what the cap needs)."""
     s = ccyl(HUB_RG, h0, h0 + HUB_L, top=1.0, bottom=1.0)
     return s
 
 
-def hub_cut(h0) -> Manifold:
+CAP_IN = 13.3                       # d14: inside radius of the cap (12.2 before), so the latch beam is 20 mm long
+CAP_SCREW_R = 18.5                  # d14: the one M3 of a cap, on the side where the hub has a web or a plate behind it
+HOOK = dict(hw=4.0, r=(16.25, 18.0), tip=15.15, z=(2.2, 3.9), reach=4.4)   # the hook of a cap on the other side
+
+
+def hub_cut(h0, flip=False) -> Manifold:
+    """Bearings, and what the cap needs (d14): a tapped M3 hole at +y and a notch for the hook
+    of the cap at -y, 2 mm under the face. `flip` turns both half a turn (hub A, whose web is
+    at -y)."""
     c = bearing_pocket(h0 - 1, h0 + P.BRG_W) + bearing_pocket(h0 + HUB_L - P.BRG_W, h0 + HUB_L + 1)
     c += cyl(SEAT_R, h0 - 1, h0 + HUB_L + 1)                # d13: the land is a 1 mm ring under the outer rings
-    for a in (0.0, 180.0):
-        c += cyl(0.8, h0 + HUB_L - 8, h0 + HUB_L + 1, *polar(13.6, a))                # M2, tapped
-    return c
+    z0 = h0 + HUB_L
+    hw = HOOK["hw"] + 0.4
+    k = cyl(1.25, z0 - 8.0, z0 + 1, 0.0, CAP_SCREW_R)                                 # M3, tapped
+    k += box(-hw - 0.2, hw + 0.2, -24.0, -HUB_RG, z0 - HOOK["reach"] - 0.6, z0 + 1)   # clears the plate of hub B for the hook
+    k += Manifold.hull(box(-hw, hw, -HUB_RG - 0.5, -(HOOK["tip"] - 0.15), z0 - HOOK["z"][0] - 1.0, z0 - HOOK["z"][0] + 0.3) +
+                       box(-hw, hw, -HUB_RG - 0.5, -HUB_RG + 0.2, z0 - HOOK["z"][1] - 0.4, z0 - HOOK["z"][1] - 0.3))
+    return c + (k.rotate([0, 0, 180]) if flip else k)
 
 
 def enc_cap(h0) -> Manifold:
-    """Cup over the nut, the magnet and the MT6701 board; two M2 into the hub."""
+    """Cup over the nut, the magnet and the MT6701 board. d14: no M2. The board snaps into a
+    nest under the top (board_nest). The cap hooks under a notch on one side of the hub and one
+    M3 on the other side holds it down. The wires leave through a notch in the rim at -x.
+    Printed top down: the nest, the ear and the hook all rise from it without support."""
     z0, z1 = h0 + HUB_L, h0 + HUB_L + CAP_L
-    s = ccyl(CAP_R, z0, z1, top=1.5)
-    s -= cyl(12.2, z0 - 1, z1 - 2.4)
-    for a in (0.0, 180.0):
-        s -= cyl(1.1, z0 - 1, z1 + 1, *polar(13.6, a))
-        s -= cyl(2.2, z1 - 1.6, z1 + 1, *polar(13.6, a))
-    s -= box(-3.5, 3.5, 11.0, 17.0, z0 - 1, z0 + 3.0)                                 # wire exit
-    for a in (90.0, 270.0):                                                              # board screws
-        s -= cyl(1.1, z1 - 3.0, z1 + 1, *polar(6.5, a))
+    zc = z1 - 2.4                                         # the back of the board
+    inside = cyl(CAP_IN, z0 - 1, zc)
+    s = ccyl(CAP_R, z0, z1, top=1.5) - inside
+    up = lambda m: m.translate([0, 0, zc])                                            # noqa: E731
+    clip = cyl(CAP_IN + 0.1, -40.0, 40.0)
+    cut, add = board_nest(L=2 * CAP_IN + 1.0, clip=clip)
+    h = ENC_SIDE / 2
+    fill = (box(-5.0, 5.0, h + 0.05, CAP_IN + 0.1, -NEST["rise"], 0.0) ^ clip)        # behind the fixed lip, out to the wall
+    for sx in (-1, 1):
+        fill += box(*sorted((sx * (h + 0.1), sx * (CAP_IN + 0.1))), 4.0, h + 0.1, -ENC_PCB, 0.0) ^ clip
+    s = s - up(cut ^ box(-40, 40, -40, 40, -0.02, 10.0)) + up(add + fill)
+    r = CAP_SCREW_R                                        # ear for the M3, with a 45 deg gusset down the side of the cup
+    ear = Manifold.hull(cyl(4.6, z0, z0 + 3.0, 0.0, r) + box(-4.6, 4.6, CAP_R - 1.0, CAP_R, z0, z0 + 3.0))
+    ear += Manifold.hull(cyl(4.6, z0 + 2.9, z0 + 3.0, 0.0, r) + box(-4.6, 4.6, CAP_R - 1.0, CAP_R, z0 + 2.9, z0 + 3.0 + r + 4.6 - CAP_R))
+    hk = HOOK
+    hook = box(-hk["hw"], hk["hw"], -hk["r"][1], -hk["r"][0], z0 - hk["reach"], z0 + 2.5)
+    hook += Manifold.hull(box(-hk["hw"], hk["hw"], -hk["r"][1], -CAP_R + 1.0, z0, z0 + 2.5) +
+                          box(-hk["hw"], hk["hw"], -CAP_R, -CAP_R + 1.0, z0 + 2.4, z0 + 2.5 + hk["r"][1] - CAP_R))
+    hook += Manifold.hull(box(-hk["hw"], hk["hw"], -hk["r"][0] - 0.05, -hk["tip"], z0 - hk["z"][0] - 0.5, z0 - hk["z"][0]) +
+                          box(-hk["hw"], hk["hw"], -hk["r"][0] - 0.05, -hk["r"][0], z0 - hk["z"][1], z0 - hk["z"][1] + 0.1))
+    s += (ear + hook) - inside
+    s -= cyl(1.7, z0 - 1, z0 + 4.0, 0.0, r) + cyl(3.1, z0 + 3.0, z1 + 1, 0.0, r)      # M3 x 10 and the way in for its head
+    s -= box(-CAP_R - 2.0, -CAP_IN + 1.0, -3.5, 3.5, z0 - 1, z0 + 3.0)                 # wire exit
     return s
+
+
+def cap_screw(h0) -> Manifold:
+    """M3 x 10 socket head through the ear of the cap into the hub (local frame)."""
+    z0 = h0 + HUB_L
+    return cyl(2.75, z0 + 3.0, z0 + 6.0, 0.0, CAP_SCREW_R) + cyl(1.5, z0, z0 + 3.0, 0.0, CAP_SCREW_R) + \
+        cyl(1.2, z0 - 7.0, z0, 0.0, CAP_SCREW_R)                                      # drawn at the thread core inside the hub
 
 
 def enc_board(h0) -> Manifold:
@@ -852,10 +970,12 @@ def stack_fixed(h0, head_face, hexhead=True) -> list:
             ("magnet", "steel", magnet(h0), 0)]
 
 
-def stack_moving(h0) -> list:
+def stack_moving(h0, flip=False) -> list:
+    t = (lambda m: m.rotate([0, 0, 180])) if flip else (lambda m: m)                  # noqa: E731
     out = [("bearing_a", "steel", cyl(P.BRG_OD / 2, h0, h0 + P.BRG_W) - cyl(4, h0 - 1, h0 + 8)),
            ("bearing_b", "steel", cyl(P.BRG_OD / 2, h0 + HUB_L - P.BRG_W, h0 + HUB_L) - cyl(4, h0, h0 + 20)),
-           ("enc_cap", "print2", enc_cap(h0)), ("encoder", "pcb", enc_board(h0))]
+           ("enc_cap", "print2", t(enc_cap(h0))), ("encoder", "pcb", t(enc_board(h0))),
+           ("cap_screw", "steel", t(cap_screw(h0)))]
     return out
 
 
@@ -901,7 +1021,7 @@ def a_yoke() -> Manifold:
     s += to_g_b(ccyl(PLATE_HW, PLATE_Y[0], PLATE_Y[1], top=0.6, bottom=0.6))                           # round end
     for blk in b_stop_blocks():
         s += blk
-    cut = to_g_a(hub_cut(GA_H0)) + to_g_b(hub_cut(GB_H0))
+    cut = to_g_a(hub_cut(GA_H0, flip=True)) + to_g_b(hub_cut(GB_H0))
     return s - cut
 
 
@@ -952,7 +1072,7 @@ def gimbal_items(A=0.0, B=0.0, C=0.0) -> list:
               ("B", GB_H0, to_g_b, RA, RB, tip(GB_H0) - BOLTS["B"], True),
               ("C", GC_H0, to_g_c, RB, RC, tip(GC_H0) - BOLTS["C"], False))
     for ax, h0, tg, Rhub, Rpin, face, hexhead in joints:
-        for n, mat, m in stack_moving(h0):
+        for n, mat, m in stack_moving(h0, flip=(ax == "A")):
             it.append((f"{n}_g{ax}", mat, Rhub(tg(m))))
         for n, mat, m, _ in stack_fixed(h0, face, hexhead):
             it.append((f"{n}_g{ax}", mat, Rpin(tg(m))))
@@ -994,7 +1114,7 @@ def fit_gauge() -> Manifold:
         x = 15.0 + 27.0 * k
         s -= cyl(FIT_BRG[k] / 2, 9.0 - P.BRG_W, 10.0, x, 15.0) + cyl(SEAT_R, -1, 10.0, x, 15.0)
         r = FIT_BORE[k] / 2
-        s -= cyl(r, -1, 10.0, x, 36.0) - box(x + 3.5, x + 6, 30.0, 42.0, -2, 11.0)
+        s -= cyl(r, -1, 10.0, x, 36.0) - box(x + 4.0 - D_FLAT, x + 6, 30.0, 42.0, -2, 11.0)
         for j in range(k + 1):
             s -= cyl(1.0, -1, 10.0, x - 3.0 * k / 2 + 3.0 * j, 0.0)
     return s
@@ -1005,7 +1125,7 @@ def bearing(xy, z0) -> Manifold:
 
 
 def d_shaft(z0, z1) -> Manifold:
-    """8 mm shaft with the D flat on +x, 0.5 mm deep (one long flat, ground or filed)."""
+    """8 mm shaft with the D flat on +x, D_FLAT deep (one long flat, ground or filed)."""
     return cyl(4.0, z0, z1) - box(4.0 - D_FLAT, 5, -5, 5, z0 - 1, z1 + 1)
 
 
@@ -1029,8 +1149,6 @@ G0 = COVER_GROW + SKIN                            # chassis to the inside of the
 G1 = G0 + COVER_T                                 # chassis to the outside of the cover
 COVER_R = 28.0                                    # outer radius of the two top edges
 COVER_BEVEL = 10.0                                # chamfer round the back face
-COVER_TABS = [(-1, 85.0), (1, 85.0)]              # (side, depth): tabs inside the cover, M3 from below
-TAB = dict(w=20.0, t=6.0, reach=12.0)
 FOOT_AT = [(CH_X[0] + 40, 12.0), (CH_X[1] - 30, 12.0), (CH_X[0] + 40, 36.0), (CH_X[1] - 30, 36.0)]
 
 
@@ -1042,28 +1160,20 @@ def _cover_shape(g, z0, z1, bevel=0.0, r=None, bottom=0.0) -> Manifold:
     return m ^ box(CH_X[0] - g - 1, CH_X[1] + g + 1, CH_Y[0], CH_Y[1] + g + 1, z0 - 1, z1 + 1)
 
 
-def _tab_xy(side):
-    """Plane x of the tab screw."""
-    return (CH_X[1] + G0 - TAB["reach"] / 2) if side > 0 else (CH_X[0] - G0 + TAB["reach"] / 2)
-
-
 def tower_cover() -> Manifold:
     """Shell over the chassis and both motors, open at the front plate and at the bottom.
     Printed on its back (the chamfer round the back face prints without support). It slides
-    down over the chassis onto the pedestal; the flange of the front plate fills its opening.
-    Two tabs inside its bottom edge take M3 screws from under the pedestal plate."""
+    down over the chassis onto the pedestal COVER_SLIDE behind its place, then forward: four
+    ribs inside it go under four lugs on the side walls of the chassis, the flange of the front
+    plate fills its opening, and a ridge on each side snaps past its mate (d14: no screws, and
+    it comes off without lifting the tower off the base)."""
     outer = _cover_shape(G1, 0, DEPTH, bevel=COVER_BEVEL, r=COVER_R)
     s = outer - _cover_shape(G0, -1, DEPTH - COVER_T, bevel=COVER_BEVEL - 1.0, r=COVER_R - COVER_T)
     y0, y1 = MOTORS[0][1] - 16.0, MOTORS[1][1] + 16.0                  # one strip of vents beside both motors
     for k in range(int((y1 - y0) / 8.0) + 1):
         y = y0 + 8.0 * k
         s -= box(CH_X[0] - G1 - 1, CH_X[0] - G0 + 1, y - 1.6, y + 1.6, F_UP + 12, F_LOW + P.M775_L - 6)
-    for side, d in COVER_TABS:
-        x0, x1 = sorted((CH_X[1] + G0 + 0.5, CH_X[1] + G0 - TAB["reach"]) if side > 0 else
-                        (CH_X[0] - G0 - 0.5, CH_X[0] - G0 + TAB["reach"]))
-        tab = box(x0, x1, CH_Y[0], CH_Y[0] + TAB["t"], d - TAB["w"] / 2, DEPTH - COVER_T + 0.1)   # runs to the back wall: no ceiling in print
-        s += tab ^ outer
-        s -= hcyl(1.25, 2 * TAB["t"] - 2, "y", (_tab_xy(side), CH_Y[0], d))   # M3 tapped, 5 mm deep
+    s += (cover_ribs() + detent_cover()) ^ outer
     return s
 
 
@@ -1128,8 +1238,8 @@ def _ped_inner(z0, zt) -> Manifold:
 
 def pedestal() -> Manifold:
     """Turns with the tower: a neck between the round foot on the base lid and the tower.
-    The chassis stands on its top plate (four M3 from below), the cover sits on its rim (two
-    M3 from below into the cover tabs), and its hub sits on the yaw shaft (D-bore and set
+    The chassis stands on its top plate (four M3 from below), the cover sits on its rim (held
+    by the chassis since d14), and its hub sits on the yaw shaft (D-bore and set
     screw) and on the inner race of the upper yaw bearing. The bottom 2 mm is stepped in, so
     a shadow line runs round the foot. Tower frame, printed top plate down: the neck narrows
     as it rises on the bed and the loft is solid, so nothing overhangs."""
@@ -1150,8 +1260,6 @@ def pedestal() -> Manifold:
     cut = cut.rotate([0, 0, -MOUNT])                                       # the D flat stays where the yaw sector has it
     cut += pie(48, 60, 120, z1 - 6, z1 + 1, r_in=34)                    # wire pass from the chassis
     cut += box(CH_X[0] + 9, CH_X[0] + 31, Y0 - 43, Y0 - 29, z0 - 1, z1 + 1)       # second wire pass, down through the solid loft
-    for side, d in COVER_TABS:                                         # screwdriver comes up through the neck
-        cut += cyl(1.7, z1 - 6, z1 + 1, _tab_xy(side), Y0 - d) + cyl(3.1, z0 - 1, z1 - 4.0, _tab_xy(side), Y0 - d)
     for x, d in FOOT_AT:
         cut += cyl(1.7, z1 - 12, z1 + 1, x, Y0 - d) + cyl(3.1, z0 - 1, z1 - 4.5, x, Y0 - d)
     s -= cut
@@ -1364,7 +1472,7 @@ def base_lid() -> Manifold:
     s = base_outline(zt, HB, top=LID_BEVEL)
     s += ccyl(15.0, zt - 6.0, zt + 0.1, bottom=0.8)                     # upper yaw bearing boss
     s += stop_blocks_yaw()
-    pad, pad_cut = enc_seat(zt + 0.1 - enc_tip(2))                      # d12: pad over the yaw drum for the board
+    pad, pad_cut, pad_add = enc_seat(zt + 0.1 - enc_tip(2))             # d12: pad over the yaw drum for the board; d14: it snaps in
     s += enc_place(pad, 2)
     for x, y in LID_POSTS:
         s += cyl(POST_R, FLOOR + 0.3, zt + 0.1, x, y)
@@ -1375,8 +1483,8 @@ def base_lid() -> Manifold:
         cut += cyl(1.25, FLOOR - 1, FLOOR + 0.3 + PLATE_SCREW_IN, x, y)   # M3 tapped from below
     vx, vy = LID_VENT                                                   # vents on the tail, never under the foot of the tower
     for k in range(-2, 4):                                              # d12: six shorter slots, none over the encoder
-        cut += box(vx + 8 * k - 1.5, vx + 8 * k + 1.5, vy - 18, vy + 7.5, zt - 1, HB + 1)
-    return s - (cut + enc_place(pad_cut, 2))
+        cut += box(vx + 8 * k - 1.5, vx + 8 * k + 1.5, vy - 18, vy + 4.0, zt - 1, HB + 1)   # d14: 3.5 mm shorter, the board nest is longer
+    return s - (cut + enc_place(pad_cut, 2)) + enc_place(pad_add, 2)
 
 
 def yaw_arc_limits():
@@ -1406,7 +1514,7 @@ def yaw_anchor_arm(ax, ay, a) -> Manifold:
     return Manifold.hull(cyl(6, z0, z1, ax, ay) + cyl(6, z0, z1, *polar(YAW_R - 32, a)) + cyl(4, z0, z1, *polar(YAW_R - 9, a)))
 
 
-YAW_STOP_A = 90.0                                           # stop screw angle in the sector frame
+YAW_STOP = dict(r=(20.0, 32.0), w=28.0)                     # d14: blocks under the lid for the edges of the yaw sector (the wire slot starts at r 34)
 
 
 def yaw_sector() -> Manifold:
@@ -1430,25 +1538,20 @@ def yaw_sector() -> Manifold:
     cut += P.nut_slot(8.0, 0, YS_HUB[0] + 6, YS_HUB[1] + 1)
     for ax, ay in yaw_anchor_points():
         cut += cyl(1.25, z0 - 11, z1 + 1, ax, ay)
-    cut += cyl(2.2, z0 - 1, z1 + 1, *polar(24.0, YAW_STOP_A))
     # d1 to d8 had five 24 mm lightening holes here. The two outer ones lay on the arc ends and
     # cut away more than half of each anchor arm; all five together saved 11 cm3 (14 g). Removed in d9.
     return s - cut
 
 
 def stop_blocks_yaw() -> Manifold:
+    """d14: two blocks under the lid that the straight edges of the yaw sector run into, 3 deg
+    past each end of the yaw range (no stop screw)."""
     zt = HB - LID_T
-    half = math.degrees(math.asin(3.5 / 24.0))
-    b1 = pie(30, YAW_STOP_A + YAW[1] + 3 + half, YAW_STOP_A + YAW[1] + 3 + half + 24, YS_Z0 + SEC_T + 2.0, zt + 0.1, r_in=18)
-    b2 = pie(30, YAW_STOP_A + YAW[0] - 3 - half - 24, YAW_STOP_A + YAW[0] - 3 - half, YS_Z0 + SEC_T + 2.0, zt + 0.1, r_in=18)
-    return b1 + b2
-
-
-def yaw_stop_screw(theta) -> Manifold:
-    x, y = polar(24.0, YAW_STOP_A)
-    z1 = YS_Z0 + SEC_T
-    m = cyl(3.5, z1, z1 + 4, x, y) + cyl(2.0, z1 - 10, z1, x, y) + cyl(3.5, YS_Z0 - 3.2, YS_Z0, x, y)
-    return m.rotate([0, 0, theta])
+    a0, a1 = yaw_arc_limits()
+    r0, r1 = YAW_STOP["r"]
+    w = YAW_STOP["w"]
+    e1, e0 = a1 + YAW[1] + 3.0, a0 + YAW[0] - 3.0
+    return pie(r1, e1, e1 + w, YS_Z0 + 0.5, zt + 0.1, r_in=r0) + pie(r1, e0 - w, e0, YS_Z0 + 0.5, zt + 0.1, r_in=r0)
 
 
 def yaw_cable(theta) -> Manifold:
@@ -1476,9 +1579,17 @@ def yaw_shaft(theta=0.0) -> Manifold:
 
 
 def yaw_collar() -> Manifold:
-    """Shaft collar under the lower yaw bearing; a printed washer keeps it off the outer ring."""
+    """Printed collar under the lower yaw bearing (d14, it was a bought steel collar and a
+    printed washer). D-bore, one M3 set screw on the flat and one at 90 deg, both in captive
+    nuts whose slots open toward the bearing. The boss on top reaches the inner race only.
+    Printed as it stands, boss up."""
     z1 = YAW_BRG[0] - 1.0
-    return cyl(COLLAR["od"] / 2, z1 - COLLAR["w"], z1) - cyl(4.0, z1 - COLLAR["w"] - 1, z1 + 1)
+    z0 = z1 - COLLAR["w"]
+    s = ccyl(COLLAR["r"], z0, z1, bottom=0.6) + cyl(COLLAR["boss"], z1 - 0.1, YAW_BRG[0])
+    cut = d_bore(z0 - 1, YAW_BRG[0] + 1)
+    for ang in (0.0, 90.0):
+        cut += P.nut_slot(COLLAR["nut"], ang, z0 + 4.2, z1)
+    return s - cut
 
 
 
@@ -1496,7 +1607,7 @@ BAL_R = 8.0                                   # radius of the line on the pulley
 BAL_EXIT = (0.0, 90.0)                        # angle on the pulley where the line leaves (it wraps CCW)
 BAL_DIR = ((0.0, 1.0), (-1.0, 0.0))           # then it runs up (lower joint) or to the left (upper joint)
 BAL_PILLAR = ((58.0, 186.0), (32.0, 356.0))   # post that holds the ear over the pulley
-BAL_MOUNTS = (((62.0, 205.0), (62.0, 300.0), (76.0, 162.0)), ((-60.0, 377.0), (-10.0, 377.0), (30.0, 377.0)))
+BAL_MOUNTS = (((62.0, 300.0), (76.0, 162.0)), ((-60.0, 377.0), (30.0, 377.0)))   # d14: four M3 for the one frame (six for two rails)
 BAL_NOM = dict(k=(0.6, 0.6), a=(20.0, 30.0), L0=(17.7, 29.4), free=(50.0, 30.0))   # spring for the checks and pictures
 BAL_SCREW_L, BAL_HEAD = 20.0, 2.8             # M4 x 20 tension screw, head height
 LEV_Z, LEV_HUB, CORD_Z = (49.0, 56.0), (49.0, 60.0), 63.5
@@ -1587,7 +1698,7 @@ def bal_rail(i) -> Manifold:
     s += bbox(*b["x"], *b["y"], z0, CORD_Z + 11.5, r=2.0, top=1.0)
     ex, ey = bal_exit(i)
     cut = cyl(2.2, z0 - 1, TYRE_Z[0] + 1, cx, cy) + hexagon(7.3, z0 - 1, z0 + 3.0, cx, cy)    # M4 axle, head captive
-    cut += cyl(1.25, z1, EAR_Z[0] + 1, px, py)                                                 # M3 for the ear, tapped
+    s += cyl(1.9, EAR_Z[0] - 0.1, EAR_Z[1] - 0.5, px, py)                                      # d14: peg for the ear (it was an M3)
     if i == 0:
         cut += hcyl(2.2, 40.0, "y", (ex, sum(b["y"]) / 2, CORD_Z))                          # M4 tension screw
         yn = b["y"][0] + 4.0
@@ -1603,14 +1714,20 @@ def bal_rail(i) -> Manifold:
 
 
 def bal_ear(i) -> Manifold:
-    """Holds the top of the pulley axle and screws to the post (plane frame)."""
+    """Holds the top of the pulley axle; a peg on the post keeps it from turning (plane frame)."""
     cx, cy = BAL_PULLEY[i]
     px, py = BAL_PILLAR[i]
     s = Manifold.hull(ccyl(7.0, *EAR_Z, top=0.6, bottom=0.6, x=cx, y=cy) + ccyl(4.5, *EAR_Z, top=0.6, bottom=0.6, x=px, y=py))
     s += cyl(4.5, TYRE_Z[1] + 0.0, EAR_Z[0] + 0.1, cx, cy)                     # on the inner race
-    cut = cyl(2.2, TYRE_Z[1] - 1, EAR_Z[1] + 1, cx, cy) + cyl(1.7, EAR_Z[0] - 1, EAR_Z[1] + 1, px, py)
-    cut += cyl(3.0, EAR_Z[1] - 2.0, EAR_Z[1] + 1, px, py)
+    cut = cyl(2.2, TYRE_Z[1] - 1, EAR_Z[1] + 1, cx, cy) + cyl(2.05, EAR_Z[0] - 1, EAR_Z[1] + 1, px, py)   # d14: on the peg, held by the axle nut
     return s - cut
+
+
+def bal_frame() -> Manifold:
+    """d14: both rails as one L-shaped part, four M3 into the rear plate. They cannot be part
+    of the rear plate itself: that prints on its back face, where the rails stand."""
+    z0, z1 = RAIL_Z
+    return bal_rail(0) + bal_rail(1) + bbox(56.0, 76.0, 340.0, 382.0, z0, z1, r=3.0, top=0.8)
 
 
 def bal_hardware(i) -> list:
@@ -1676,10 +1793,10 @@ def bal_items(phi) -> list:
         it.append((f"bal_lever_{i}", "print2", place(bal_lever(i))))
         it.append((f"bal_pin_{i}", "steel", place(bal_pin(i, BAL_NOM["a"][i]))))
         it.append((f"bal_tyre_{i}", "print2", bal_tyre().translate([*BAL_PULLEY[i], 0])))
-        it.append((f"bal_rail_{i}", "shell2", bal_rail(i)))
         it.append((f"bal_ear_{i}", "shell2", bal_ear(i)))
         it += bal_hardware(i)
         it += bal_spring_line(i, phi[i])
+    it.append(("bal_frame", "shell2", bal_frame()))
     return it
 
 
@@ -1759,7 +1876,6 @@ def tower_items(phi):
     for i in range(2):
         jx, jy = JOINTS[i]
         it.append((f"sector_{i}", "print", sector(i).rotate([0, 0, phi[i]]).translate([jx, jy, 0])))
-        it.append((f"stop_screw_{i}", "steel", stop_screw(i).rotate([0, 0, phi[i]]).translate([jx, jy, 0])))
         it.append((f"shaft_{i}", "steel", shaft(i, phi[i])))
         for z in ARM_BRG:
             it.append((f"bearing_base_{i}_{int(z)}", "steel", bearing((jx, jy), z)))
@@ -1782,12 +1898,10 @@ def base_items(theta, lid=True, enc=None):
     if lid:
         it.append(("base_lid", "shell", base_lid()))
     it.append(("yaw_sector", "print", yaw_sector().rotate([0, 0, theta])))
-    it.append(("yaw_stop_screw", "steel", yaw_stop_screw(theta)))
     it.append(("yaw_shaft", "steel", yaw_shaft(theta)))
     for z in YAW_BRG:
         it.append((f"bearing_yaw_{int(z)}", "steel", cyl(P.BRG_OD / 2, z, z + P.BRG_W) - cyl(4, z - 1, z + 8)))
-    it.append(("pin_washer_yaw", "print3", pin_washer((0.0, 0.0), YAW_BRG[0])))
-    it.append(("yaw_collar", "steel", yaw_collar()))
+    it.append(("yaw_collar", "print3", yaw_collar().rotate([0, 0, theta])))
     it.append(("ballast_plate", "steel", ballast_plate()))
     it.append(("ballast_counterweight", "steel", counterweight()))
     it.append(("motor_yaw", "motor", motor(F_YAW, toward=-1).translate([*YAW_MOTOR, 0])))
@@ -1843,15 +1957,15 @@ PRINTED = {
     "stylus_plug": (stylus_plug, 1, [0, 90, 0]),
     "enc_cap": (lambda: enc_cap(0.0), 3, [180, 0, 0]),
     "magnet_holder": (lambda: magnet_holder(0.0), 3, [180, 0, 0]),
-    "pin_washer": (lambda: pin_washer((0, 0), 1.0), 9, None),
+    "pin_washer": (lambda: pin_washer((0, 0), 1.0), 8, None),
+    "yaw_collar": (yaw_collar, 1, None),                               # d14: printed, it was bought
     "pin_washer_thin": (lambda: pin_washer((0, 0), 0.8, 0.8), 3, None),
     "fit_gauge": (fit_gauge, 1, None),                                 # d13: print it first
     "elbow_spacer": (lambda: elbow_spacer((0, 0)), 1, None),
     "bal_lever_lower": (lambda: bal_lever(0), 1, None),                # front face down
     "bal_lever_upper": (lambda: bal_lever(1), 1, None),
     "bal_tyre": (bal_tyre, 2, None),
-    "bal_rail_lower": (lambda: bal_rail(0), 1, None),
-    "bal_rail_upper": (lambda: bal_rail(1), 1, None),
+    "bal_frame": (bal_frame, 1, None),                                 # d14: both rails in one
     "bal_ear_lower": (lambda: bal_ear(0), 1, [180, 0, 0]),
     "bal_ear_upper": (lambda: bal_ear(1), 1, [180, 0, 0]),
     "base_tray": (base_tray, 1, None),
@@ -1993,27 +2107,51 @@ def must_collide() -> list:
         lo, hi = PHI[i]
         jx, jy = JOINTS[i]
         for over in (0.0, 6.0, 15.0):
-            v = 0.0
-            for ph in (lo - over, hi + over):
-                scr = stop_screw(i).rotate([0, 0, ph]).translate([jx, jy, 0])
-                v = max(v, (scr ^ fixed).volume())
+            vs = [(sector(i).rotate([0, 0, ph]).translate([jx, jy, 0]) ^ fixed).volume() for ph in (lo - over, hi + over)]
             name = f"{'lower' if i == 0 else 'upper'} joint {over:.0f} deg past its range"
             if over == 0.0:
-                out.append(dict(test=name + " (must NOT touch)", blocked=bool(v <= 0.05),
-                                note=f"shared volume {v:.1f} mm3"))
+                out.append(dict(test=name + " (must NOT touch)", blocked=bool(max(vs) <= 0.05),
+                                note=f"shared volume {max(vs):.1f} mm3"))
             else:
-                add(name, v, "stop screw against the block")
+                add(name, min(vs), "d14: the edge of the sector against the block, the smaller of the two ends")
+    ys = yaw_sector()
     for over in (0.0, 6.0, 15.0):
-        v = max((yaw_stop_screw(th) ^ lid).volume() for th in (YAW[0] - over, YAW[1] + over))
+        vs = [(ys.rotate([0, 0, th]) ^ lid).volume() for th in (YAW[0] - over, YAW[1] + over)]
         name = f"yaw {over:.0f} deg past +-{YAW[1]:.0f}"
         if over == 0.0:
-            out.append(dict(test=name + " (must NOT touch)", blocked=bool(v <= 0.05), note=f"shared volume {v:.1f} mm3"))
+            out.append(dict(test=name + " (must NOT touch)", blocked=bool(max(vs) <= 0.05), note=f"shared volume {max(vs):.1f} mm3"))
         else:
-            add(name, v, "stop screw against the block under the lid")
+            add(name, min(vs), "d14: the edge of the yaw sector against the block under the lid, the smaller of the two ends")
     chassis = front + rear
     cover = tower_cover()
     for d in ((1.0, 0, 0), (-1.0, 0, 0), (0, -1.0, 0)):
         add(f"cover shifted {d} mm against the chassis", (chassis ^ cover.translate(list(d))).volume(), "0.3 mm gap")
+    # d14: the cover is held by lugs and a detent, the chassis halves by a lap, the boards and caps by snaps
+    add("cover lifted 1 mm", (chassis ^ cover.translate([0, 1.0, 0])).volume(), "its ribs are 0.2 mm under the chassis lugs")
+    add("cover pulled 2 mm back", (chassis ^ cover.translate([0, 0, 2.0])).volume(), "its ridges are 0.2 mm in front of the chassis ridges")
+    v = max((chassis ^ cover.translate([0, float(dy), COVER_SLIDE])).volume() for dy in range(0, 255, 5))
+    out.append(dict(test=f"cover {COVER_SLIDE:.0f} mm back, on its way down in 5 mm steps from 250 mm up (must NOT touch)",
+                    blocked=bool(v <= 0.05), note=f"largest shared volume {v:.1f} mm3"))
+    v = max(((pedestal() + to_tower(chassis)) ^ to_tower(cover.translate([0, 0, float(dz)]))).volume() for dz in (COVER_SLIDE, 7.0))
+    out.append(dict(test="cover on the pedestal, before it meets the ridges (must NOT touch)", blocked=bool(v <= 0.05),
+                    note=f"largest shared volume {v:.1f} mm3"))
+    for d in ((1.0, 0, 0), (0, 1.0, 0)):
+        add(f"rear half of the chassis shifted {d} mm against the front half", (front ^ rear.translate(list(d))).volume(),
+            "the lap round the wall and the four dowels")
+    for k in range(3):
+        host = front if k < 2 else lid
+        add(f"{ENC_NAMES[k]} motor board 1 mm off its seat", (enc_place(menc_board().translate([0, 0, -1.0]), k) ^ host).volume(),
+            "the fixed lip and the latch are 0.15 mm over the board")
+    cap, brd = enc_cap(0.0), enc_board(0.0)
+    add("gimbal board 1 mm off its seat in the cap", (brd.translate([0, 0, -1.0]) ^ cap).volume(), "the fixed lip and the latch")
+    v = (brd ^ cap).volume()
+    out.append(dict(test="gimbal board at home in the cap (must NOT touch)", blocked=bool(v <= 0.5), note=f"shared volume {v:.2f} mm3"))
+    ayk, iyk = a_yoke(), inner_yoke()
+    for ax, h0, tg, part, flip in (("A", GA_H0, to_g_a, ayk, True), ("B", GB_H0, to_g_b, ayk, False), ("C", GC_H0, to_g_c, iyk, False)):
+        c = enc_cap(h0).rotate([0, 0, 180]) if flip else enc_cap(h0)
+        add(f"cap {ax} lifted 1 mm off its hub", (tg(c.translate([0, 0, 1.0])) ^ part).volume(), "the hook is 0.3 mm under its notch")
+        v = (tg(c) ^ part).volume()
+        out.append(dict(test=f"cap {ax} at home on its hub (must NOT touch)", blocked=bool(v <= 0.05), note=f"shared volume {v:.2f} mm3"))
     # gimbal stops: the A yoke web against the blocks on the disc, the inner yoke leg against the plate
     xy = (XJ + WS_C, ZM)
     _, _, Bq, P_, _, psi = pose(xy)
@@ -2039,8 +2177,9 @@ def must_collide() -> list:
             turning = turning.translate([0, 0, -1.5])
         else:
             turning = (yaw_drum() + enc_magnet(k)).translate([0, 0, 1.5])
-        fixed = enc_items(k)[0][2] + enc_items(k)[1][2]
-        add(f"{ENC_NAMES[k]} drum 1.5 mm toward its encoder board", (turning ^ fixed).volume(), "0.9 mm to the screw heads, 1.4 mm to the chip")
+        fixed = enc_items(k)[0][2] + (front if k < 2 else lid)
+        add(f"{ENC_NAMES[k]} drum 1.5 mm toward its encoder board", (turning ^ fixed).volume(),
+            "1.25 mm to the lips that hold the board, 1.5 mm from the magnet to the chip")
     # d13: every bearing stands on a shoulder, and the parts that set the play reach the inner races
     tray, pedm = base_tray(), pedestal()
     seats = []
@@ -2065,8 +2204,11 @@ def must_collide() -> list:
     lev = bal_lever(0).translate([jx, jy, 0])
     add("balance lever hub 1.5 mm forward on the rear bearing", (lev.translate([0, 0, -1.5]) ^ bearing((jx, jy), ARM_BRG[1])).volume(),
         "a 1 mm printed washer is between them")
-    add("yaw collar 1.5 mm up on the lower yaw bearing", (yaw_collar().translate([0, 0, 1.5]) ^ bearing((0, 0), YAW_BRG[0])).volume(),
-        "a 1 mm printed washer is between them")
+    add("yaw collar 0.5 mm up on the lower yaw bearing", (yaw_collar().translate([0, 0, 0.5]) ^ bearing((0, 0), YAW_BRG[0])).volume(),
+        "d14: its boss is on the inner race")
+    v = (yaw_collar() ^ (bearing((0, 0), YAW_BRG[0]) - cyl(6.3, -5, 40))).volume() + (yaw_collar() ^ tray).volume()
+    out.append(dict(test="yaw collar against the outer ring and the tray (must NOT touch)", blocked=bool(v <= 0.05),
+                    note=f"shared volume {v:.1f} mm3"))
     ped = to_tower(chassis)
     for d in ((0, 0, -0.5),):
         add("chassis pushed 0.5 mm down into the pedestal", (ped.translate(list(d)) ^ pedestal()).volume(), "it stands on the top plate")
@@ -2077,7 +2219,7 @@ def _mass(name, m) -> float:
     v = m.volume()
     if name.startswith(("bearing", "bal_bearing")):
         return v * 7.85e-3 * 0.65
-    if name.startswith(("bolt", "nut", "magnet_g", "magnet_m", "enc_screw", "clamp_bolt", "yaw_collar", "shaft", "stop_screw", "yaw_stop", "yaw_shaft", "bal_pin", "bal_axle",
+    if name.startswith(("bolt", "nut", "magnet_g", "magnet_m", "clamp_bolt", "cap_screw", "shaft", "yaw_shaft", "bal_pin", "bal_axle",
                         "bal_screw", "bal_nut", "bal_spring", "ballast")):
         return v * 7.85e-3
     if name.startswith("motor"):
@@ -2456,11 +2598,13 @@ def encoder_check() -> dict:
                air_gap_guide_source="secondary sources, not checked against the MagnTek datasheet; the chip reports "
                                     "field too strong or too weak in its status bits, read them on the first power-up",
                shaft_tip_to_magnet_mm=round(DRUM_TIP - MAG_REC - MAG_H, 2),
-               drum_tip_to_screw_heads_mm=round(ENC_AIR + ENC_CHIP - ENC_HEAD[1], 2),
+               drum_tip_to_latch_lips_mm=round(ENC_BACK - NEST["rise"], 2),
                drum_tip_to_front_plate_mm=round(enc_tip(0) - FRONT_T, 2),
                lower_board_skin_left_mm=round(enc_tip(0) - ENC_BACK, 2),
+               lower_board_skin_under_the_latch_mm=round(enc_tip(0) - ENC_BACK - NEST["relief"], 2),
                upper_post_height_mm=round(enc_tip(1) - ENC_BACK - FRONT_T, 2),
                lid_pad_height_mm=round(HB - LID_T - enc_tip(2) - ENC_BACK, 2), axes={})
+    hosts = (chassis_front(), base_lid())
     for k, name in enumerate(ENC_NAMES):
         ratio = RATIO_P if k < 2 else RATIO_Y
         step = 360.0 / counts / ratio                                    # joint angle per count [deg]
@@ -2469,14 +2613,15 @@ def encoder_check() -> dict:
             turning = drum(f, track(k)).translate([*MOTORS[k], 0]) + enc_magnet(k)
         else:
             turning = yaw_drum() + enc_magnet(k)
-        fixed = enc_items(k)[0][2] + enc_items(k)[1][2]
+        fixed = enc_items(k)[0][2]
         out["axes"][name] = dict(
             ratio=round(ratio, 2), joint_deg_per_count=round(step, 5),
             handle_mm_per_count=round(math.radians(step) * reach[name], 4),
             handle_mm_per_count_if_on_the_joint=round(math.radians(360.0 / counts) * reach[name], 3),
             motor_turns_over_range=round(spans[name] * ratio / 360.0, 2),
             start_window_deg=round(180.0 / ratio, 1),
-            drum_to_board_and_screws_mm=round(float(turning.min_gap(fixed, 10.0)), 2))
+            drum_to_board_mm=round(float(turning.min_gap(fixed, 10.0)), 2),
+            drum_to_the_part_that_holds_the_board_mm=round(float(turning.min_gap(hosts[0 if k < 2 else 1], 10.0)), 2))
     return out
 
 
@@ -2572,7 +2717,7 @@ def bearing_check() -> dict:
     loads = [("10 N at the hand and the weight of tower and arms off the axis", mom * 1000 / span_y),
              ("cable on the yaw sector", cable_y * (YS_Z0 + SEC_T / 2 - (YAW_BRG[0] + P.BRG_W / 2)) / span_y)]
     row("yaw (tower)", span_y, loads, max(WS_X[1], WS_Y[1] - zmid),
-        "pedestal hub on the upper inner race and a shaft collar under the lower one; set with the unit standing on the shaft end")
+        "pedestal hub on the upper inner race and a printed collar with two set screws under the lower one; set with the unit standing on the shaft end")
     axes["yaw (tower)"].update(tower_and_arms_kg=round(m_t + m_a, 2), axial_on_upper_bearing_N=round((m_t + m_a) * G),
                                moment_Nm=round(mom, 2))
     # the proximal hub clamp: one jaw is a 3.5 mm ring over the window
@@ -2615,7 +2760,22 @@ def stress() -> list:
                                ("pedestal hub on the D flat", PED_Z[1] - 2 - PED_Z[0], fm["yaw_torque_Nm"])):
         sg = load / (flat_w / 2 / 1000) / (flat_w * length)
         out.append(dict(part=name, load=f"{load} N m", stress_MPa=round(sg, 1), limit_MPa=50.0, factor=round(50.0 / sg, 1),
-                        note=f"as the proximal hub, {length:.1f} mm long; a flat 1 mm deep would halve it"))
+                        note=f"as the proximal hub, {length:.1f} mm long; d14: the flat is 1 mm deep (0.5 before)"))
+    # d14: the stops are blocks the sector edges run into. The block bends across its print layers.
+    rm = sum(STOP_BLK["r"]) / 2
+    rad = STOP_BLK["r"][1] - STOP_BLK["r"][0]
+    e1, e0 = stop_faces(1)
+    jobs = (("lower stop block on the front plate", T, rm, rad, STOP_BLK["w"], (S1 + S1 + SEC_T - 0.5) / 2 - FRONT_T, SEC_T - 0.5),
+            ("upper stop block on the rear plate", T, rm, rad, e0 - e1, REAR[0] - (S2 + 0.5 + S2 + SEC_T) / 2, SEC_T - 0.5),
+            ("yaw stop block under the lid", fm["yaw_torque_Nm"], sum(YAW_STOP["r"]) / 2, YAW_STOP["r"][1] - YAW_STOP["r"][0],
+             YAW_STOP["w"], HB - LID_T - (YS_Z0 + 0.5 + YS_Z0 + SEC_T) / 2, SEC_T - 0.5))
+    for name, tq, r, radial, wdeg, lever, face in jobs:
+        Fs = tq / (r / 1000)
+        w = 2 * r * math.sin(math.radians(min(wdeg, 120.0)) / 2)
+        sg = Fs * lever / (radial * w ** 2 / 6)
+        out.append(dict(part=name, load=f"{Fs:.0f} N at r {r:.0f} mm", stress_MPa=round(sg, 1), limit_MPa=25.0, factor=round(25.0 / sg, 1),
+                        note=f"bending at the root of the block, across the print layers (half of 50 MPa); the sector edge bears on "
+                             f"{radial * face:.0f} mm2 at {Fs / (radial * face):.1f} MPa; joint torque at full motor torque, no impact"))
     # d4 balance lever on the D flat: the spring torque is at most the arm weight torque
     Tb = fm["joint_torque_from_gravity_worst_Nm"] + 0.3
     sigma_b = Tb / (flat_w / 2 / 1000) / (flat_w * (LEV_HUB[1] - LEV_HUB[0]))
@@ -2656,6 +2816,67 @@ def stress() -> list:
     out.append(dict(part="A yoke plate at the web", load=f"{F:.0f} N x {zA0:.0f} mm", stress_MPa=round(sp, 2),
                     limit_MPa=50.0, factor=round(50.0 / sp, 1), note="bending, solid section (print it 100 % or 6 walls)"))
     return out
+
+
+def snap_check() -> dict:
+    """d14: the printed latches that took the place of screws. Hand formulas, PLA with
+    E = 3 GPa; a beam fixed at both ends and pushed at the middle has its largest strain
+    12 t d / L^2 and needs 192 E I d / L^3."""
+    n = NEST
+    E, hb = 3000.0, n["rise"]
+    out = {}
+    jobs = (("motor board nest", n["L"] - 1.2), ("gimbal cap nest", 2 * math.sqrt(CAP_IN ** 2 - (ENC_SIDE / 2 + n["t"]) ** 2)))
+    for name, L in jobs:
+        d = n["lip"]
+        inertia = hb * n["t"] ** 3 / 12
+        out[name] = dict(beam_length_thickness_height_mm=[round(L, 1), n["t"], round(hb, 2)], pushed_back_mm=d,
+                         strain_percent=round(100 * 12 * n["t"] * d / L ** 2, 2), limit_percent=1.5,
+                         force_N=round(192 * E * inertia * d / L ** 3, 1), board_play_along_the_axis_mm=0.15,
+                         note="the beam lies along the print layers and is printed as a bridge; a board more than 0.2 mm "
+                              "narrower than 16 mm is held by the fixed lip alone")
+    out["cover"] = dict(lugs=4, rib_under_lug_mm2=round((LUG["out"] * 2 - G0) * (LUG["z"][0][1] - LUG["z"][0][0]), 1),
+                        lift_by_the_cover_N=round(tipping()["mass_kg"] * G), each_side_wall_spreads_mm=round(2 * DETENT["h"] - G0, 2),
+                        slide_mm=COVER_SLIDE,
+                        note="the four lugs carry the unit if it is lifted by the cover; the two ridges only keep the cover "
+                             "from sliding back, and a firm pull to the rear takes it off")
+    base = sum(_mass(nm, m) for nm, _, m in base_items(0.0) if nm not in ("yaw_shaft", "yaw_sector", "yaw_collar")) / 1000
+    screw, mu = 250.0, 0.15 + 0.25
+    out["yaw_collar"] = dict(set_screws=2, screw_force_assumed_N=screw, friction_tip_plus_bore=mu, holds_N=round(2 * screw * mu),
+                             base_hangs_on_it_if_lifted_by_the_tower_N=round(base * G), factor=round(2 * screw * mu / (base * G), 1),
+                             note="an estimate, not a test: the collar only has friction on the shaft, as the pedestal hub above it; "
+                                  "a 2.5 mm dimple drilled in the flat under the screw would make it positive")
+    return out
+
+
+def fasteners() -> dict:
+    """Screws to drive, by where they are, d13 against d14 (counted by hand from the model)."""
+    rows = [  # where, size, d13, d14
+        ("gimbal caps to their hubs", "M2 / M3 x 10", 6, 3),
+        ("MT6701 boards in the gimbal caps", "M2", 6, 0),
+        ("MT6701 boards at the motors", "M2", 6, 0),
+        ("chassis halves", "M3", 6, 4),
+        ("chassis to the pedestal", "M3", 4, 4),
+        ("tower cover", "M3", 2, 0),
+        ("motor cups", "M3", 6, 6),
+        ("cable anchors on the sectors", "M3", 6, 6),
+        ("drums on the motor shafts", "M3 set screw", 6, 6),
+        ("set screws on the D flats (sectors, levers, yaw collar)", "M3 set screw", 5, 7),
+        ("balance rails to the rear plate", "M3", 6, 4),
+        ("balance pulley ears", "M3", 2, 0),
+        ("proximal hub clamps", "M3 x 20", 4, 4),
+        ("pedestal hub on the yaw shaft", "M3 x 12", 4, 4),
+        ("lid posts through the steel plate", "M3 x 25", 4, 4),
+        ("motors", "M4", 6, 6),
+        ("end stops", "M4", 3, 0),
+        ("balance pins, pulley axles and tension screws", "M4", 6, 6),
+        ("counterweight", "M4 x 80", 2, 2),
+        ("pins of the joints", "M8", 5, 5),
+    ]
+    return dict(rows=[dict(where=w, size=sz, d13=a, d14=b) for w, sz, a, b in rows],
+                total_d13=sum(r[2] for r in rows), total_d14=sum(r[3] for r in rows),
+                m2_d13=18, m2_d14=0, nuts_d13=31, nuts_d14=30,
+                bought_parts_now_printed=["8 mm shaft collar"],
+                note="nuts: three M4 stop nuts are gone, two M3 nuts came with the printed collar")
 
 
 # ================================================================ export
@@ -2726,6 +2947,11 @@ def export_scenes(out: Path):
     man["tower_world_mm"] = [float(v) for v in place_tower(cyl(1, 0, 1).translate([0.0, Y0 - DEPTH / 2, (HB + CH_Y[1]) / 2]), 0.0)
                              .bounding_box()[:3]]
     man["mount_deg"] = MOUNT
+    # d14: the cover on its way down (10 mm back, lifted), and a gimbal cap with its board, open side up
+    scene("cover_on", items_o + [("tower_cover", "print2", place_tower(to_tower(tower_cover().translate([0, 95.0, COVER_SLIDE])), 0.0))])
+    up = lambda m, dx, dz=0.0: m.rotate([180, 0, 0]).translate([dx, 0, HUB_L + CAP_L + dz])      # noqa: E731
+    scene("cap", [("enc_cap", "shell2", up(enc_cap(0.0), -21.0)), ("encoder", "pcb", up(enc_board(0.0), -21.0)),
+                  ("enc_cap", "shell2", up(enc_cap(0.0), 21.0))])
     (out / "manifest.json").write_text(json.dumps(man, indent=1))
 
 
@@ -2768,6 +2994,8 @@ def main():
     res["estop_press"] = estop_press()
     res["encoders"] = encoder_check()
     res["bearings"] = bearing_check()
+    res["snaps"] = snap_check()
+    res["fasteners"] = fasteners()
     res["must_collide"] = must_collide()
     res["balance_clearance"] = bal_clearance()
     res["force"] = force_map()
@@ -2776,7 +3004,7 @@ def main():
     plan_svg(RELEASE / "workspace_plan.svg")
     (RELEASE / "checks.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     export_scenes(HERE / "build")
-    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "stop_clearance", "must_collide", "balance_clearance", "encoders", "bearings", "force", "tipping", "stress")},
+    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "stop_clearance", "must_collide", "balance_clearance", "encoders", "bearings", "snaps", "fasteners", "force", "tipping", "stress")},
                      indent=1, default=float))
     print("sweep", json.dumps(res["sweep"], indent=1))
     print("gimbal sweep", json.dumps(res["gimbal_sweep"], indent=1))

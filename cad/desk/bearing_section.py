@@ -1,4 +1,4 @@
-"""Sections through the turning axes of the desk unit (d13), as one SVG.
+"""Sections through the turning axes of the desk unit (d13; d14: flat 1 mm deep, printed yaw collar), as one SVG.
 
     .venv/bin/python cad/desk/bearing_section.py [out.svg]
 
@@ -106,14 +106,14 @@ def main():
     centre = (D.XJ + D.WS_C, D.ZM)
     q, A, B, P_, phi, psi = D.pose(centre)
     kind = dict(base_tray="fixed", base_lid="fixed", ballast_plate="steel", yaw_shaft="shaft", yaw_sector="turn2",
-                pin_washer_yaw="washer", pin_washer_base_0="washer", yaw_collar="collar", chassis_front="fixed", chassis_rear="fixed", sector_0="turn2",
+                pin_washer_base_0="washer", yaw_collar="collar", chassis_front="fixed", chassis_rear="fixed", sector_0="turn2",
                 shaft_0="shaft", bal_lever_0="turn2", proximal_lower="turn", clamp_bolt_0="screw", distal_lower="turn2",
                 bolt_elbow_lower="shaft", pin_washer_lower="washer", thin_washer_elbow_0="washer")
 
     # ---- 1 yaw axis, tower frame
     p = Panel(o, 1, 20, 60, 5.6, (-42.0, 30.0), (-13.0, 146.0), "1  Yaw axis (the tower turns on it)")
     base = {n: m.rotate([0, 0, -D.MOUNT]) for n, _, m in D.base_items(0.0)}
-    for n in ("ballast_plate", "base_tray", "base_lid", "yaw_sector", "yaw_shaft", "pin_washer_yaw", "yaw_collar"):
+    for n in ("ballast_plate", "base_tray", "base_lid", "yaw_sector", "yaw_shaft", "yaw_collar"):
         p.fill(cut(base[n], YZX), kind[n])
     p.fill(cut(D.pedestal(), YZX), "turn")
     for n in base:
@@ -122,11 +122,15 @@ def main():
     for z0 in D.YAW_BRG:
         p.bearing(z0, "u")
     screws = Manifold()
+    FL = 4.0 - D.D_FLAT                                  # where a set screw meets the flat
     for dz in D.PED_SCREW_Z:
         z = D.PED_Z[0] + dz
-        screws += (m3(3.5, 14.0, z) + box(7.8, 10.2, -2.75, 2.75, z - 2.75, z + 2.75)).rotate([0, 0, -90])
+        screws += (m3(FL, 14.5, z) + box(7.8, 10.2, -2.75, 2.75, z - 2.75, z + 2.75)).rotate([0, 0, -90])
     zs = D.YS_HUB[0] + 6
-    screws += (m3(3.5, 8.0, zs, head=False) + box(6.8, 9.2, -2.75, 2.75, zs - 2.75, zs + 2.75)).rotate([0, 0, -90])
+    screws += (m3(FL, 8.0, zs, head=False) + box(6.8, 9.2, -2.75, 2.75, zs - 2.75, zs + 2.75)).rotate([0, 0, -90])
+    zk = D.YAW_BRG[0] - 1.0 - D.COLLAR["w"] + 4.2
+    rn = D.COLLAR["nut"]
+    screws += (m3(FL, 6.0, zk, head=False) + box(rn - 1.2, rn + 1.2, -2.75, 2.75, zk - 2.75, zk + 2.75)).rotate([0, 0, -90])
     p.fill(cut(screws, YZX), "screw")
     p.axis(True)
     zl, zu = D.YAW_BRG
@@ -138,11 +142,11 @@ def main():
              (f"Upper 608 in the lid, pushed in from the top. A 1 mm ring under the outer ring is the shoulder. "
               f"Bearing centres are {zu - zl:.0f} mm apart.", (10.4, zu + 1.2), (14.0, -10.0)),
              ("Yaw sector hub, set screw on the flat.", (-10.0, zs), (-22.0, 0.0)),
-             ("8 mm D-shaft.", (0.0, 50.0), (-20.0, 0.0)),
+             (f"8 mm D-shaft, flat {D.D_FLAT:.0f} mm deep (d13: 0.5).", (0.0, 50.0), (-20.0, 0.0)),
              ("Lower 608 in the tray boss, pushed in from below. Its shoulder is above it.", (10.4, zl + 5.5), (14.0, 12.0)),
-             ("Printed washer 1 mm, on the inner race only.", (4.9, zl - 0.5), (17.0, 4.0)),
-             ("Shaft collar, fixed flush with the shaft end. Collar and pedestal press the two inner races toward "
-              "each other, so neither bearing has play.", (6.5, zl - 5.0), (16.0, -6.0)),
+             ("Printed collar (d14, it was a bought steel one and a washer). Two M3 set screws in captive nuts, one "
+              "on the flat. Its boss is on the inner race only. Collar and pedestal press the two inner races toward "
+              "each other, so neither bearing has play.", (8.5, zl - 6.5), (16.0, -2.0)),
              ("Steel plate, 12 mm hole: the shaft end can be pushed up through it when the play is set.", (-20.0, -5.0), (-12.0, 12.0))],
             (20 + p.w + 22, 76), wrap=38)
 
@@ -164,7 +168,8 @@ def main():
     for z0 in D.ARM_BRG:
         p.bearing(z0, "v")
     zsec = (D.S1 + 25.4) / 2
-    screws = m3(3.5, 8.0, zsec, head=False) + box(6.3, 8.7, -2.75, 2.75, zsec - 2.75, zsec + 2.75) + m3(3.5, 5.5, 58.0, head=False)
+    FL = 4.0 - D.D_FLAT
+    screws = m3(FL, 8.0, zsec, head=False) + box(6.3, 8.7, -2.75, 2.75, zsec - 2.75, zsec + 2.75) + m3(FL, 6.0, 58.0, head=False)
     p.fill(cut(screws, ZXY), "screw")
     p.axis(False)
     zf, zr = D.ARM_BRG
@@ -175,7 +180,7 @@ def main():
              (f"Rear 608 in the rear plate, pushed in from the back. Bearing centres are {zr - zf:.0f} mm apart.", (zr + 2.0, 10.4), (-4.0, 10.0)),
              ("Printed washer 1 mm, then the balance lever hub. Push the hub forward and tighten its set screw: "
               "the two hubs hold both inner races, no play is left.", (zr + 7.5, 4.9), (6.0, 14.0)),
-             ("8 mm D-shaft, the flat is toward the link.", (32.0, 3.7), (0.0, -14.0))],
+             (f"8 mm D-shaft, the flat is toward the link, {D.D_FLAT:.0f} mm deep.", (32.0, 3.2), (0.0, -14.0))],
             (X2, 60 + p.h + 26), wrap=100)
 
     # ---- 3 lower elbow pin
@@ -211,11 +216,11 @@ def main():
              ("M3 x 20 with a nut in a slot; a second one behind it.", (D.CLAMP_X, 5.0), (-7.0, 10.0)),
              ("Window. Only a 3.5 mm ring is left here, so the jaw can bend and close on the shaft.",
               (rm * math.cos(wm), rm * math.sin(wm)), (6.0, 11.0)),
-             ("D flat, toward the link. The clamp pulls the shaft onto it.", (3.6, 0.0), (9.0, -12.0))],
+             (f"D flat {D.D_FLAT:.0f} mm deep, toward the link. The clamp pulls the shaft onto it.", (4.1 - D.D_FLAT, 0.0), (9.0, -12.0))],
             (X4, Y3 + p.h + 26), wrap=50)
 
     o.append(f'<text x="20" y="{H - 36}">desk {D.VERSION}: sections cut from the model, mm. Blue: 608 bearings (8 x 22 x 7), with the two races '
-             f'and one ball drawn in. Orange and yellow: printed parts that turn. Grey: printed parts that stand still. Red: printed washers.</text>')
+             f'and one ball drawn in. Orange and yellow: printed parts that turn. Grey: printed parts that stand still. Red: printed washers. Green: the printed collar.</text>')
     o.append(f'<text x="20" y="{H - 14}">Model only: nothing printed. Print fit_gauge first: the pocket must hold the bearing by a light push, '
              f'or the outer ring can shift in it whatever the axial setting.</text>')
     o.append('</svg>')
