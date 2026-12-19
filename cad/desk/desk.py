@@ -46,6 +46,9 @@ workspace and lets the tower turn +-40 deg again. workspace_volume() is the spac
 gimbal centre reaches (the "frustum"); plan_svg() draws it over the base. The tower and
 the arms put the centre of mass 30 mm to the arm side, so a stack of steel pieces sits in
 the head on the other side, see counterweight(); tipping() now pushes in every direction.
+
+d9: the yaw sector loses its five lightening holes (two of them cut the cable anchor arms)
+and the anchor arms become webs joined to the plate; anchor_check() watches all six anchors.
 """
 from __future__ import annotations
 
@@ -67,7 +70,7 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d8"
+VERSION = "d9"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
@@ -1182,6 +1185,13 @@ def yaw_anchor_points():
     return [polar(YAW_R - 16, a0 - 9), polar(YAW_R - 16, a1 + 9)]
 
 
+def yaw_anchor_arm(ax, ay, a) -> Manifold:
+    """Web that carries a cable anchor post: a triangle from the post to the plate, joined to
+    the plate along the whole arc end (the cable runs below it, at the plate's lower face)."""
+    z0, z1 = YS_Z0, YS_Z0 + SEC_T
+    return Manifold.hull(cyl(6, z0, z1, ax, ay) + cyl(6, z0, z1, *polar(YAW_R - 32, a)) + cyl(4, z0, z1, *polar(YAW_R - 9, a)))
+
+
 YAW_STOP_A = 90.0                                           # stop screw angle in the sector frame
 
 
@@ -1199,7 +1209,7 @@ def yaw_sector() -> Manifold:
     for ang in (mid - 45, mid, mid + 45):
         s += box(14, YAW_R - 6, -1.8, 1.8, z0 - 5, z0).rotate([0, 0, ang])
     for (ax, ay), a in zip(yaw_anchor_points(), (a0, a1)):
-        s += Manifold.hull(cyl(6, z0, z1, ax, ay) + cyl(6, z0, z1, *polar(YAW_R - 32, a)))
+        s += yaw_anchor_arm(ax, ay, a)
         s += ccyl(6, z0 - 10, z0, bottom=0.8, x=ax, y=ay)
     s += ccyl(12.0, *YS_HUB, bottom=0.8, top=0.8)
     cut = d_bore(YS_HUB[0] - 1, YS_HUB[1] + 1)
@@ -1207,9 +1217,8 @@ def yaw_sector() -> Manifold:
     for ax, ay in yaw_anchor_points():
         cut += cyl(1.25, z0 - 11, z1 + 1, ax, ay)
     cut += cyl(2.2, z0 - 1, z1 + 1, *polar(24.0, YAW_STOP_A))
-    for k in (-2, -1, 0, 1, 2):
-        hx, hy = polar(0.62 * YAW_R, mid + k * 26)
-        cut += cyl(12, z0 - 6, z1 + 1, hx, hy)
+    # d1 to d8 had five 24 mm lightening holes here. The two outer ones lay on the arc ends and
+    # cut away more than half of each anchor arm; all five together saved 11 cm3 (14 g). Removed in d9.
     return s - cut
 
 
@@ -2151,6 +2160,32 @@ def plan_svg(fn: Path):
     fn.write_text("\n".join(out))
 
 
+def anchor_check() -> list:
+    """Each cable anchor: how much of its arm is left after all the cuts in the sector (only
+    the screw hole may be missing), and the bending of the post under the cable pull."""
+    out = []
+    fm = force_map(5)
+    jobs = []                                                # part name, part, arm, post radius, post length, motor torque
+    for i, name in ((0, "sector_lower"), (1, "sector_upper")):
+        a0, a1 = arc_limits(i)
+        z0 = S1 if i == 0 else S2
+        for (ax, ay), a in zip(anchor_points(i), (a0, a1)):
+            arm = Manifold.hull(cyl(5, z0, z0 + SEC_T, ax, ay) + cyl(5, z0, z0 + SEC_T, *polar(SEC_R - 26, a)))
+            jobs.append((name, sector(i), arm, 5.0, 6.0 if i == 0 else 7.5, fm["motor_torque_worst_Nm"]))
+    a0, a1 = yaw_arc_limits()
+    for (ax, ay), a in zip(yaw_anchor_points(), (a0, a1)):
+        jobs.append(("yaw_sector", yaw_sector(), yaw_anchor_arm(ax, ay, a), 6.0, 10.0, fm["yaw_motor_torque_Nm"]))
+    for name, part, arm, r, length, tq in jobs:
+        kept = 100.0 * (arm ^ part).volume() / arm.volume()
+        pull = 1.5 * tq / (DRUM_R / 1000.0)                  # cable tension at full torque, x1.5 for the preload
+        z = math.pi / 4 * (r ** 4 - 1.25 ** 4) / r           # post with the 2.5 mm screw hole
+        sigma = pull * length / z                            # worst case: the cable pulls at the tip of the post
+        out.append(dict(part=name, arm_kept_percent=round(kept, 1), cable_pull_N=round(pull), post_bending_MPa=round(sigma, 1),
+                        factor=round(25.0 / sigma, 1), ok=bool(kept > 95.0),
+                        note="limit 25 MPa: the post bends across the print layers, half of the 50 MPa used elsewhere"))
+    return out
+
+
 def stress() -> list:
     """Hand checks of the parts that carry the joint torque."""
     fm = force_map(5)
@@ -2302,6 +2337,7 @@ def main():
     res["hand_sweep"] = hand_sweep()
     print("hand sweep", round(time.time() - t, 1), res["hand_sweep"]["colliding_pairs"])
     res["stop_clearance"] = stop_clearance()
+    res["anchors"] = anchor_check()
     res["must_collide"] = must_collide()
     res["balance_clearance"] = bal_clearance()
     res["force"] = force_map()
