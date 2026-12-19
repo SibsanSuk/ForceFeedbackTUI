@@ -53,6 +53,12 @@ and the anchor arms become webs joined to the plate; anchor_check() watches all 
 d10: the e-stop leaves the top of the lid (it sat under the corner of the tower) for the side
 wall of the tail, on the side away from the arms. It stays inside the width of the round
 head. The estop_cup part is gone; estop_press() checks that a push on it does not tip the unit.
+
+d11: the workspace is no longer a square. It runs from 112 to 437 mm above the base plate
+(was 137 to 387) between the same near and far edges. Three things bound it: the lower joint
+limit (near low corner, as in d8), and at the two far corners the angle between the distal
+links, held at ANG_MIN or more so the arms never come closer to straight than they did at
+the far corners of the d8 square. Sectors and joint stops follow the wider joint ranges.
 """
 from __future__ import annotations
 
@@ -74,13 +80,15 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d10"
+VERSION = "d11"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
 # ---------------------------------------------------------------- mechanism
 L1, L2, D = 200.0, 280.0, 90.0       # proximal, distal, distance between the two base joints
-WS, WS_C = 250.0, 302.0              # workspace side, and its centre from the base-joint line (near edge at plane x 190)
+WS, WS_C = 250.0, 302.0              # reach of the workspace along the arm plane, and its centre from the base-joint line (near edge at plane x 190)
+WS_Y = (112.0, 437.0)                # d11: lowest and highest handle position, plane y (was ZM -+ 125)
+ANG_MIN = 46.0                       # d11: smallest angle between the distal links [deg]; the far corners of the d8 square had 46.5
 PHI_LOW_MIN = -95.0                  # d8: the lower proximal link stays at or above this, so its elbow never swings back over the tail
 FB = FiveBar(L1 / 1000, L2 / 1000, D / 1000)
 XJ = 13.0                            # plane x of both base joints
@@ -181,58 +189,85 @@ def pose(xy):
     return q, A, B, P_, phi, psi
 
 
+WS_X = (XJ + WS_C - WS / 2, XJ + WS_C + WS / 2)
+
+
 def in_workspace(xy, lim=None) -> bool:
-    """The lower proximal link is at or above the limit (d8)."""
+    """Inside the limits of the mechanism: the lower proximal link at or above the joint
+    limit (d8), and the distal links at ANG_MIN or more to each other (d11)."""
+    q = FB.ik(plane_to_sim(xy))
+    if q is None or math.degrees(FB.distal_angle(q)) < ANG_MIN - 1e-6:
+        return False
     return pose(xy)[4][0] >= (PHI_LOW_MIN if lim is None else lim) - 1e-6
+
+
+def _edge(inside, outside, lim=None):
+    """Point on the workspace boundary between an inside and an outside point (bisection)."""
+    a, b = np.array(inside, float), np.array(outside, float)
+    if in_workspace(b, lim):
+        return b
+    for _ in range(40):
+        m = (a + b) / 2
+        a, b = (m, b) if in_workspace(m, lim) else (a, m)
+    return a
 
 
 def _limit_x(y, lim=None):
     """Smallest plane x at height y that is inside the workspace."""
-    lo, hi = XJ + WS_C - WS / 2, XJ + WS_C + WS / 2
-    if in_workspace((lo, y), lim):
-        return lo
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        lo, hi = (lo, mid) if in_workspace((mid, y), lim) else (mid, hi)
-    return hi
+    return float(_edge((XJ + WS_C, y), (WS_X[0], y), lim)[0])
+
+
+def _far_x(y, lim=None):
+    """Largest plane x at height y that is inside the workspace."""
+    return float(_edge((XJ + WS_C, y), (WS_X[1], y), lim)[0])
 
 
 def _limit_y(lim=None):
     """Lowest height on the near edge that is inside the workspace."""
-    x0 = XJ + WS_C - WS / 2
-    lo, hi = ZM - WS / 2, ZM + WS / 2
-    if in_workspace((x0, lo), lim):
-        return lo
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        lo, hi = (lo, mid) if in_workspace((x0, mid), lim) else (mid, hi)
-    return hi
+    return float(_edge((WS_X[0], ZM), (WS_X[0], WS_Y[0]), lim)[1])
+
+
+def _far_y():
+    """Lowest and highest height on the far edge that are inside the workspace."""
+    return (float(_edge((WS_X[1], ZM), (WS_X[1], WS_Y[0]))[1]), float(_edge((WS_X[1], ZM), (WS_X[1], WS_Y[1]))[1]))
 
 
 def workspace_profile(n=16, lim=None):
     """Outline of the workspace in the arm plane (plane x, height), counter-clockwise: the
-    square less the near low corner, which the lower joint limit cuts off."""
-    x0, x1 = XJ + WS_C - WS / 2, XJ + WS_C + WS / 2
-    y0, y1 = ZM - WS / 2, ZM + WS / 2
-    pts = [(x1, y0), (x1, y1), (x0, y1)]
+    rectangle less the near low corner (lower joint limit) and the two far corners (the
+    distal links come too close to straight)."""
+    (x0, x1), (y0, y1) = WS_X, WS_Y
+    fy0, fy1 = _far_y()
+    pts = [(_far_x(y, lim), float(y)) for y in np.linspace(y0, fy0, n)] if fy0 > y0 + 1e-6 else [(x1, y0)]
+    pts += [(_far_x(y, lim), float(y)) for y in np.linspace(fy1, y1, n)] if fy1 < y1 - 1e-6 else [(x1, y1)]
+    pts.append((x0, y1))
     yc = _limit_y(lim)
-    if yc > y0 + 1e-6:
-        pts += [(_limit_x(y, lim), float(y)) for y in np.linspace(yc, y0, n)]
-    else:
-        pts.append((x0, y0))
+    pts += [(_limit_x(y, lim), float(y)) for y in np.linspace(yc, y0, n)] if yc > y0 + 1e-6 else [(x0, y0)]
     return pts
 
 
+def workspace_area(lim=None) -> float:
+    pr = workspace_profile(48, lim)
+    return sum(a * d - b * c for (a, b), (c, d) in zip(pr, pr[1:] + pr[:1])) / 2
+
+
 def workspace_grid(n=7):
-    """n x n grid over the square, less the points outside the workspace, plus the points
-    where the cut corner crosses each row and the near edge."""
-    xs = np.linspace(XJ + WS_C - WS / 2, XJ + WS_C + WS / 2, n)
-    ys = np.linspace(ZM - WS / 2, ZM + WS / 2, n)
+    """n columns over the reach and rows at the same pitch over the height, less the points
+    outside the workspace, plus the points where each row and the near and far edges cross
+    the cut corners."""
+    xs = np.linspace(WS_X[0], WS_X[1], n)
+    ys = np.linspace(WS_Y[0], WS_Y[1], max(n, int(round((n - 1) * (WS_Y[1] - WS_Y[0]) / WS)) + 1))
     pts = [(float(x), float(y)) for y in ys for x in xs if in_workspace((x, y))]
+    for y in ys:
+        for x in (_limit_x(y), _far_x(y)):
+            if WS_X[0] + 1e-6 < x < WS_X[1] - 1e-6:
+                pts.append((x, float(y)))
     yc = _limit_y()
-    if yc > ys[0] + 1e-6:
-        pts.append((float(xs[0]), yc))
-        pts += [(_limit_x(y), float(y)) for y in ys if y < yc and not in_workspace((xs[0], y))]
+    if yc > WS_Y[0] + 1e-6:
+        pts.append((WS_X[0], yc))
+    for y in _far_y():
+        if WS_Y[0] + 1e-6 < y < WS_Y[1] - 1e-6:
+            pts.append((WS_X[1], y))
     return pts
 
 
@@ -2048,7 +2083,7 @@ def stop_clearance() -> dict:
     (STOP_OVER past the joint limit, 3 deg past the yaw range). The gap is found by growing
     the base outline until it touches the arms."""
     out = {}
-    y0 = ZM - WS / 2
+    y0 = WS_Y[0]
     for name, lim, over in (("at_the_limits", PHI_LOW_MIN, 0.0), ("at_the_hard_stops", PHI_LOW_MIN - STOP_OVER, 3.0)):
         arms = []
         for y in np.linspace(y0, _limit_y(lim), 7):
@@ -2092,7 +2127,7 @@ def plan_svg(fn: Path):
     cx, cy = 360.0, 210.0
     plan = lambda x, y: (cx - x, cy + y)                             # noqa: E731
     a0, a1 = math.radians(YAW[0] + MOUNT), math.radians(YAW[1] + MOUNT)
-    r0, r1 = XJ + WS_C - WS / 2, XJ + WS_C + WS / 2
+    r0, r1 = WS_X
     wedge = [(r1 * math.cos(a), r1 * math.sin(a)) for a in np.linspace(a0, a1, 60)]
     wedge += [(r0 * math.cos(a), r0 * math.sin(a)) for a in np.linspace(a1, a0, 60)]
     zone = CrossSection()
@@ -2143,7 +2178,9 @@ def plan_svg(fn: Path):
     path([[(CH_X[0] - G1, PED_Z[1]), (CH_X[1] + G1, PED_Z[1]), (CH_X[1] + G1, CH_Y[1] + G1), (CH_X[0] - G1, CH_Y[1] + G1)]],
          sec, "#8a8f98", "#111", 1.0, op=0.55)
     path([workspace_profile(24)], sec, "#0072b2", "#0072b2", 1.5, op=0.14)
-    path([workspace_profile(2, lim=-180.0)], sec, "none", "#0072b2", 0.8, dash="3 4")
+    path([[(WS_X[0], WS_Y[0]), (WS_X[1], WS_Y[0]), (WS_X[1], WS_Y[1]), (WS_X[0], WS_Y[1])]], sec, "none", "#0072b2", 0.8, dash="3 4")
+    d8 = [(WS_X[0], ZM - WS / 2), (WS_X[1], ZM - WS / 2), (WS_X[1], ZM + WS / 2), (WS_X[0], ZM + WS / 2)]
+    path([d8], sec, "none", "#888", 0.8, dash="1 3")
     q, A, B, P_, phi, psi = pose((XJ + WS_C, ZM))
     for i in range(2):
         pts = [sec(*A[i]), sec(*B[i]), sec(*P_)]
@@ -2155,10 +2192,12 @@ def plan_svg(fn: Path):
     x, y = sec(*P_)
     out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" fill="#f2b632" stroke="#111"/>')
     text(sx0 - 180, 30, "Section in the arm plane", size=16)
-    kept = 100 * CrossSection([workspace_profile(24)]).area() / WS ** 2
-    text(sx0 + 150, sy0 - ZM - WS / 2 - 30, f"workspace {WS:.0f} x {WS:.0f} mm, {kept:.0f} % kept", "start", "#0072b2")
-    text(sx0 + 225, sy0 - 112, "corner cut off: the lower link", "start", "#0072b2")
-    text(sx0 + 225, sy0 - 96, f"is held at {PHI_LOW_MIN:.0f} deg or above", "start", "#0072b2")
+    box_ = WS * (WS_Y[1] - WS_Y[0])
+    text(sx0 - 150, 58, f"workspace {WS:.0f} x {WS_Y[1] - WS_Y[0]:.0f} mm less three corners, "
+         f"{workspace_area() / 100:.0f} cm2 ({100 * workspace_area() / box_:.0f} % of the rectangle); grey dots: the d8 square", "start", "#0072b2")
+    text(sx0 - 150, 76, f"far corners: the distal links are held at {ANG_MIN:.0f} deg or more to each other", "start", "#0072b2")
+    text(sx0 + 215, sy0 - 96, "near low corner: the lower link", "start", "#0072b2")
+    text(sx0 + 215, sy0 - 80, f"is held at {PHI_LOW_MIN:.0f} deg or above", "start", "#0072b2")
     text(sx0 + 200, sy0 + 20, "desk", "start")
     text(sx0 - 150, sy0 - 60, "base", "start", "#fff")
     text(sx0 - 60, sy0 - 300, "tower", "start", "#111")
@@ -2304,7 +2343,7 @@ def export_scenes(out: Path):
     scene("frustum", items + [("workspace", "frustum", workspace_volume())])
     man["workspace"] = dict(profile_mm=[[round(x, 1), round(y, 1)] for x, y in workspace_profile(24)], yaw_deg=list(YAW),
                             mount_deg=MOUNT)
-    reach = (XJ + WS_C + WS / 2 - 15, ZM + WS / 2 - 15)
+    reach = (WS_X[1] - 15, ZM + WS / 2 - 15)
     items_r, _ = assembly(reach, YAW[1])
     scene("reach", items_r)
     items_o, _ = assembly(None, 0.0, lid=False, cover=False)
@@ -2329,10 +2368,13 @@ def main():
     import time
     t = time.time()
     res = dict(version=VERSION, material=MATERIAL, status="model checks only, nothing printed or bought yet",
-               geometry=dict(L1=L1, L2=L2, d=D, workspace=f"{WS:.0f} x {WS:.0f} mm upright, less the near low corner",
-                             lower_joint_min_deg=PHI_LOW_MIN,
-                             workspace_kept_percent=round(100 * sum(a * d - b * c for (a, b), (c, d) in zip(
-                                 workspace_profile(48), workspace_profile(48)[1:] + workspace_profile(48)[:1])) / 2 / WS ** 2, 1),
+               geometry=dict(L1=L1, L2=L2, d=D, workspace=f"{WS:.0f} mm reach x {WS_Y[1] - WS_Y[0]:.0f} mm high upright, less the near low corner and the two far corners",
+                             workspace_plane_x_mm=list(WS_X), workspace_height_mm=list(WS_Y),
+                             lower_joint_min_deg=PHI_LOW_MIN, distal_angle_min_deg=ANG_MIN,
+                             workspace_area_cm2=round(workspace_area() / 100, 1),
+                             workspace_area_vs_d10_percent=round(100 * workspace_area() / 59764.0 - 100, 1),
+                             workspace_kept_percent=round(100 * workspace_area() / (WS * (WS_Y[1] - WS_Y[0])), 1),
+                             far_edge_height_mm=[round(v, 1) for v in _far_y()], near_edge_from_height_mm=round(_limit_y(), 1),
                              workspace_volume_litre=round(workspace_volume().volume() / 1e6, 1),
                              base_mm=dict(head_diameter=2 * FRONT_R, tail_width=2 * BASE_X, length=FRONT_R - BASE_Y[0]),
                              yaw_deg=list(YAW), base_joint_height_mm=[ZL, ZU],

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ทดลองจับ gimbal d10</title>
-<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d10 ที่มีแขน five-bar เสาหมุนบนฐานถ่วงแผ่นเหล็ก เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
+<title>ทดลองจับ gimbal d11</title>
+<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d11 ที่มีแขน five-bar เสาหมุนบนฐานถ่วงแผ่นเหล็ก เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,7 +49,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 </head>
 <body>
 <header>
-<h1>ลองจับแท่งเหลืองของ d10</h1>
+<h1>ลองจับแท่งเหลืองของ d11</h1>
 <p>นิ้วเดียวบนแท่งเหลือง: เอียงแท่ง สองนิ้วบนแท่ง: เลื่อนทั้งมือจับและบิดแท่ง ลากที่ว่าง: หมุนมุมกล้อง</p>
 </header>
 <main>
@@ -93,6 +93,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <button id="pSide">เสาหมุนสุด 40°</button>
 <button id="pLow">มุมล่างใกล้เสา</button>
 <button id="pBase">ใกล้ฐานที่สุด</button>
+<button id="pTop">ขอบบนสุด</button>
 <button id="axc" aria-pressed="true">สีแกน</button>
 <button id="hand" aria-pressed="false">แสดงมือ</button>
 </div>
@@ -103,7 +104,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <button id="vTop">มองจากบน</button>
 <button id="vSide">มองจากข้าง</button>
 </div>
-<p class="note">ทรงโปร่งสีฟ้าคือที่ที่จุดศูนย์ของมือจับไปถึงได้ มุมล่างด้านใกล้เสาถูกตัดออก เพราะแขนท่อนในตัวล่างหยุดที่ -95°</p>
+<p class="note">ทรงโปร่งสีฟ้าคือที่ที่จุดศูนย์ของมือจับไปถึงได้ มุมล่างด้านใกล้เสาถูกตัดออก เพราะแขนท่อนในตัวล่างหยุดที่ -95° มุมไกลด้านบนและด้านล่างโค้งเข้า เพราะแขนเหยียดเกือบสุด</p>
 </section>
 <section class="ans">
 <h2>แกนซ้ายขวาจะติดไหม</h2>
@@ -112,22 +113,23 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <p>ไม่มีท่าที่แกนซ้อนกันในช่วงนี้ ท่านั้นเกิดเมื่อ B ถึง 90°</p>
 </section>
 <section class="ans">
-<h2>ฐานและพื้นที่ทำงานสมมาตร (d8 ถึง d10)</h2>
+<h2>ฐานและพื้นที่ทำงาน (d8 ถึง d11)</h2>
 <p>ฐานของ d8 เป็นหัวกลมรอบแกนหมุนเสากับหางที่ยื่นไปด้านหลัง ซ้ายขวาเหมือนกัน เสาตั้งตรงบนฐาน ไม่เฉียงแบบ d7 เสาเลื่อนไปทางฝั่งแขน 11 มม. จุดศูนย์ของมือจับจึงอยู่บนระนาบที่ผ่านแกนหมุนเสาพอดี พื้นที่ทำงานจึงเป็นรูปพัดที่ซ้ายขวาเท่ากัน กดปุ่ม มองจากบน เพื่อดู</p>
 <dl>
 <dt>ฐาน</dt><dd>หัวกลม 194 มม. หางกว้าง 114 ยาวรวม 252 มม.</dd>
 <dt>มุมเสา</dt><dd>±40° (d7 ±30°)</dd>
-<dt>พื้นที่ทำงานในระนาบแขน</dt><dd>250 × 250 มม. ตัดมุมล่างใกล้เสา เหลือ 96%</dd>
-<dt>ปริมาตรที่มือจับไปถึง</dt><dd>26.7 ลิตร</dd>
+<dt>พื้นที่ทำงานในระนาบแขน</dt><dd>ยื่น 250 มม. สูง 325 มม. (จาก 112 ถึง 437 มม.) ตัดสามมุม เหลือ 764 ซม.² มากกว่า d10 28%</dd>
+<dt>ปริมาตรที่มือจับไปถึง</dt><dd>34.1 ลิตร (d10 26.7)</dd>
 <dt>กว้างที่ขอบไกล</dt><dd>566 มม. ข้างละ 283 มม.</dd>
 <dt>จุดศูนย์ถ่วง</dt><dd>เยื้องไปฝั่งแขน 9 มม.</dd>
-<dt>ระยะเผื่อการล้มต่ำสุด</dt><dd>28.5 มม.</dd>
+<dt>ระยะเผื่อการล้มต่ำสุด</dt><dd>24.0 มม. (d10 28.5)</dd>
 <dt>น้ำหนักทั้งเครื่อง</dt><dd>9.2 กก.</dd>
 </dl>
 <p>มุมล่างใกล้เสาถูกตัดออกเพราะ d8 หยุดแขนท่อนในตัวล่างไว้ที่ -95° ถ้าปล่อยให้ลงถึง -115° แบบ d7 ข้อศอกจะกวาดผ่านที่ที่หางของฐานอยู่ ลองกดปุ่ม มุมล่างใกล้เสา แล้วลากมือจับเข้าหาเสา</p>
 <p>เสากับแขนหนักอยู่ฝั่งเดียว ในหัวฐานอีกฝั่งจึงมีแผ่นเหล็กซ้อนหกชิ้น 2.4 กก. ถ่วงกลับ การล้มตรวจด้วยแรง 10 N หกแบบ: กดลง ยกขึ้น ผลักออก ดึงเข้า ดันด้านข้าง และดันเฉียง ทุกตำแหน่งและทุกมุมเสา</p>
 <p>d10 ย้ายปุ่มหยุดฉุกเฉินจากบนฝาหางไปไว้ที่ผนังข้างของหาง ฝั่งตรงข้ามแขน ปุ่มไม่อยู่ใต้มุมของเสาแล้ว และไม่ยื่นเกินความกว้างของหัวฐาน</p>
-<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d10 เป็นผลจากโมเดล ยังไม่ได้พิมพ์ แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal และขอบพื้นที่ทำงาน ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (กวาดแขน 147 ท่า gimbal 250 ท่า มือ 390 ท่า ไม่ชน)</p>
+<p>d11 ขยายพื้นที่ทำงานขึ้นและลง ขอบบนจาก 387 เป็น 437 มม. ขอบล่างจาก 137 เป็น 112 มม. ฐาน แขน และมอเตอร์เหมือนเดิม ที่เปลี่ยนคือ sector ของแขนสองชิ้นกับตัวหยุดของข้อต่อ ที่มุมไกลด้านบนและด้านล่างแขนเหยียดเกือบสุด จึงตัดมุมไว้ให้แขนท่อนนอกสองท่อนทำมุมกันไม่ต่ำกว่า 46° เท่ากับที่มุมไกลของ d10 ลองกดปุ่ม ขอบบนสุด แล้วลากมือจับออกไปด้านไกล</p>
+<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d11 เป็นผลจากโมเดล ยังไม่ได้พิมพ์ แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal และขอบพื้นที่ทำงาน ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (กวาดแขน 192 ท่า gimbal 375 ท่า มือ 480 ท่า ไม่ชน)</p>
 </section>
 </aside>
 </main>
@@ -139,10 +141,11 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
 {
 const D = Math.PI / 180;
-// geometry from cad/desk/desk.py (d10), millimetres; PT = steel plate and rubber pad under the base
+// geometry from cad/desk/desk.py (d11), millimetres; PT = steel plate and rubber pad under the base
 const L1 = 200, L2 = 280, XJ = 13, ZL = 217, ZU = 307, GC = 101.2;
-const WS = {x0: 190, x1: 440, y0: 137, y1: 387}, YAW = 40, MOUNT = 90;   // d8: the tower sits square on the base, reach = three -z
-const Y0 = 101.2, PHI_MIN = -95;                                         // front plate from the yaw axis; lower joint limit
+const WS = {x0: 190, x1: 440, y0: 112, y1: 437}, YAW = 40, MOUNT = 90;   // d8: the tower sits square on the base, reach = three -z
+const Y0 = 101.2, PHI_MIN = -95, ANG_MIN = 46;   // d11: the distal links stay ANG_MIN or more apart
+//                                        // front plate from the yaw axis; lower joint limit
 const AR = 110, BR = 70, A_HIT = 113, B_HIT = 74;
 const PT = 12;
 const RG = Y0 - GC;                           // gimbal centre from the plane through the yaw axis, sideways (d8: 0, on it)
@@ -160,6 +163,18 @@ function limitX(y) {
   const B = elbow([XJ, ZL], [WS.x0, y], false);
   if (Math.atan2(B[1] - ZL, B[0] - XJ) / D >= PHI_MIN) return WS.x0;
   return EB[0] + Math.sqrt(Math.max(0, L2 * L2 - (y - EB[1]) * (y - EB[1])));
+}
+// d11: angle between the two distal links at the handle; the far corners are cut where it falls below ANG_MIN
+function distalAngle(px, py) {
+  const B0 = elbow([XJ, ZL], [px, py], false), B1 = elbow([XJ, ZU], [px, py], true);
+  const a = Math.abs(Math.atan2(B0[1] - py, B0[0] - px) - Math.atan2(B1[1] - py, B1[0] - px)) / D;
+  return a > 180 ? 360 - a : a;
+}
+function farX(y) {
+  if (distalAngle(WS.x1, y) >= ANG_MIN) return WS.x1;
+  let lo = 315, hi = WS.x1;
+  for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (distalAngle(m, y) >= ANG_MIN) lo = m; else hi = m; }
+  return lo;
 }
 const psiLow = (px, py) => { const B = elbow([XJ, ZL], [px, py], false); return Math.atan2(py - B[1], px - B[0]) / D; };
 const PSI_REF = psiLow(315, 262);   // A is read against the lower distal link
@@ -247,9 +262,14 @@ cyl(6, 155, 156.5, 'z', mat.dark, scene, [-30, 58, 0]); box(-10.6, 2.6, 48.3, 67
 // workspace volume: the profile in the arm plane turned over the yaw range (workspace_volume in desk.py)
 const fruG = new THREE.Group(); scene.add(fruG);
 {
-  const prof = [[WS.x1, WS.y0], [WS.x1, WS.y1], [WS.x0, WS.y1]];
+  const prof = [], NR = 65;                                         // d11: up the far side, down the near side
+  for (let k = 0; k <= NR; k++) { const y = WS.y0 + (WS.y1 - WS.y0) * k / NR; prof.push([farX(y), y]); }
+  for (let k = NR; k >= 0; k--) { const y = WS.y0 + (WS.y1 - WS.y0) * k / NR; prof.push([limitX(y), y]); }
   let yc = WS.y0; for (let y = WS.y1; y >= WS.y0; y -= 0.5) if (limitX(y) > WS.x0 + 1e-6) { yc = y + 0.5; break; }
-  for (let k = 0; k <= 24; k++) { const y = yc + (WS.y0 - yc) * k / 24; prof.push([limitX(y), y]); }
+  let f0 = WS.y0, f1 = WS.y1;                                       // where the far edge starts and ends
+  while (f0 < 262 && farX(f0) < WS.x1 - 1e-6) f0 += 0.5;
+  while (f1 > 262 && farX(f1) < WS.x1 - 1e-6) f1 -= 0.5;
+  const corners = [[farX(WS.y0), WS.y0], [WS.x1, f0], [WS.x1, f1], [farX(WS.y1), WS.y1], [WS.x0, WS.y1], [WS.x0, yc], [limitX(WS.y0), WS.y0]];
   const pts = [...prof, prof[0]].map(q => new THREE.Vector2(q[0], q[1]));
   const fm = new THREE.MeshBasicMaterial({color: 0x0072b2, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false});
   const lm = new THREE.LineBasicMaterial({color: 0x0072b2, transparent: true, opacity: 0.8});
@@ -261,7 +281,7 @@ const fruG = new THREE.Group(); scene.add(fruG);
     if (!a) l.material = new THREE.LineDashedMaterial({color: 0x0072b2, dashSize: 8, gapSize: 6}), l.computeLineDistances();
     g.add(l);
   }
-  for (const q of prof.filter((_, k) => k < 3 || k === 3 || k === prof.length - 1)) {   // arcs through the corners
+  for (const q of corners) {                                        // arcs through the corners
     const arc = [];
     for (let a = -YAW; a <= YAW + 1e-6; a += 2) arc.push(new THREE.Vector3(q[0] * Math.cos((MOUNT + a) * D), q[1], -q[0] * Math.sin((MOUNT + a) * D)));
     fruG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arc), lm));
@@ -403,8 +423,9 @@ function moveTo(t) {
   const px = Math.sqrt(Math.max(0, r * r - RG * RG));
   const th = wrap((Math.atan2(-t.z, t.x) - Math.atan2(RG, px)) / D - MOUNT);
   const want = {px, py: t.y, th};
-  st.py = clamp(t.y, WS.y0, WS.y1); st.px = clamp(px, limitX(st.py), WS.x1); st.th = clamp(th, -YAW, YAW);
-  if (st.px !== want.px && want.px > WS.x0 && want.px < WS.x1) warn(`M1 สุดที่ ${PHI_MIN}°`);
+  st.py = clamp(t.y, WS.y0, WS.y1); st.px = clamp(px, limitX(st.py), farX(st.py)); st.th = clamp(th, -YAW, YAW);
+  if (st.px > want.px && want.px > WS.x0) warn(`M1 สุดที่ ${PHI_MIN}°`);
+  else if (st.px < want.px && want.px < WS.x1) warn('แขนเหยียดสุดที่มุมไกล');
   else if (st.px !== want.px || st.py !== want.py) warn('มือจับสุดพื้นที่ใช้งาน');
   else if (st.th !== want.th) warn(`เสาหมุนสุด ${YAW}°`);
 }
@@ -484,6 +505,7 @@ $('pMid').onclick = () => preset(315, 262, 0);
 $('pSide').onclick = () => preset(315, 262, YAW);
 $('pLow').onclick = () => preset(limitX(WS.y0), WS.y0, 0);
 $('pBase').onclick = () => preset(limitX(WS.y0), WS.y0, YAW);
+$('pTop').onclick = () => preset(315, WS.y1, 0);
 $('hand').onclick = e => { fist.visible = !fist.visible; e.currentTarget.setAttribute('aria-pressed', fist.visible); };
 $('fru').onclick = e => { fruG.visible = !fruG.visible; e.currentTarget.setAttribute('aria-pressed', fruG.visible); };
 function look(pos, tgt) { camera.position.set(...pos); controls.target.set(...tgt); controls.update(); }
