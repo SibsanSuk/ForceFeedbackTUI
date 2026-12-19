@@ -88,5 +88,10 @@ def main():
     shot(man, "open", False, tw(-20.0, 30.0, 220.0), tw(-0.75, -1.0, 0.35), 0.8, "desk_open")
     shot(man, "base", False, (0.0, -30.0, 50.0), (0.3, -0.6, 1.0), 0.78, "desk_base_open")
     shot(man, "assembly", True, (40.0, -60.0, 150.0), (1.0, -0.25, 0.3), 1.05, "desk_estop")   # d10: e-stop on the tail wall
+    if "encoder" in man:                                 # d12: motor encoders at the drum tips
+        e = man["encoder_world_mm"]
+        shot(man, "encoder", False, [(e[0][0] + e[1][0]) / 2, e[0][1], (e[0][2] + e[1][2]) / 2], (0.75, -0.7, 0.8), 0.34,
+             "desk_encoder")
+        shot(man, "encoder_yaw", False, e[2], (-0.5, -1.0, 0.75), 0.36, "desk_encoder_yaw")
 
 main()

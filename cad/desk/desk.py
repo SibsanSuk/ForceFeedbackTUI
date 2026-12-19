@@ -80,7 +80,7 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d11"
+VERSION = "d12"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
@@ -342,6 +342,9 @@ def chassis_front() -> Manifold:
         cut += cyl(1.25, 10, CH_SPLIT + 1, x, y)                     # M3, tapped
     for k, (x, y) in enumerate(CH_SCREWS[:4]):
         cut += cyl(1.6, CH_SPLIT - 3, CH_SPLIT + 1, x + (4 if x < XJ else -4), y)   # dowel holes
+    post, post_cut = enc_seat(enc_tip(1) - FRONT_T + 0.1)             # d12: post under the upper board
+    s += enc_place(post, 1)
+    cut += enc_place(post_cut, 1) + enc_place(enc_pocket(), 0)        # d12: the lower board lies in the plate
     s -= cut + chassis_feet_cut(0, CH_SPLIT)
     # recessed logo ring around the lower joint: two grooves 0.4 mm deep
     for r in (40.0, 44.0):
@@ -503,8 +506,108 @@ def drum(face: float, track) -> Manifold:
     cut = cyl(P.M775_SHAFT_D / 2 + 0.05, c0 - 1, neck_top + cone_h + 2)
     for ang in (0, 90):
         cut += hcyl(1.25, 10, "x", (6.0, 0, c0 + 1.6)).rotate([0, 0, ang])
+    end = s1 + DRUM_TIP
+    cut += cyl(MAG_D / 2 + 0.05, end - MAG_REC - MAG_H, end + 1)        # d12: encoder magnet, glued in
     m -= cut
     return m.mirror([0, 0, 1]).translate([0, 0, face])     # shaft toward -z
+
+
+# ================================================================ motor encoders (d12)
+# One MT6701 per motor, read through the end of the drum. A 6 x 2.5 mm diametric magnet is
+# glued in a pocket in the drum tip, 1.8 mm past the end of the motor shaft, and the board
+# sits on the fixed part that faces the tip: a pocket in the front plate (lower motor), a post
+# on the front plate (upper motor), a pad under the base lid (yaw motor). The joint shafts
+# were the other candidate: the balance line passes 2.3 mm from the rear tip of the lower
+# shaft, the front tips are inside the arms, and the foot of the yaw shaft is in the steel plate.
+MAG_D, MAG_H, MAG_REC = 6.0, 2.5, 0.1        # magnet, and how far its face is below the drum tip
+DRUM_TIP = 1.4 + (P.DRUM_FLANGE_R - 0.4 - P.DRUM_NECK_R) + 0.6      # end of the cable track to the drum tip
+ENC_AIR = 1.4                                # drum tip to the chip face
+ENC_CHIP, ENC_PCB, ENC_SIDE, ENC_HOLE = 1.0, 1.6, 16.0, 6.5       # same board as in enc_cap
+ENC_BACK = ENC_AIR + ENC_CHIP + ENC_PCB      # drum tip to the back of the board
+ENC_HEAD = (1.9, 1.5)                        # M2 pan head radius and height
+ENC_SEAT = 9.5                               # half side of the post and of the pad
+ENC_NAMES = ("lower", "upper", "yaw")
+
+
+def drum_magnet(face: float, track) -> Manifold:
+    """The magnet in the tip of drum(face, track), same frame."""
+    end = face - track[0] + DRUM_TIP
+    return cyl(MAG_D / 2, end - MAG_REC - MAG_H, end - MAG_REC).mirror([0, 0, 1]).translate([0, 0, face])
+
+
+def yaw_drum_track():
+    zc = YS_Z0 + SEC_T - RIM_H / 2
+    return (zc - 4.0, zc + 4.0)
+
+
+def enc_tip(k) -> float:
+    """Where the drum tip is: plane depth for the arm motors (k = 0, 1), height for yaw (k = 2)."""
+    return track(k)[0] - DRUM_TIP if k < 2 else yaw_drum_track()[1] + DRUM_TIP
+
+
+def enc_place(m: Manifold, k) -> Manifold:
+    """From the local frame (origin on the axis at the drum tip, +z away from the drum) to the
+    plane frame for the arm motors, where the board is in front of the drum, or to the base
+    frame for yaw, where it is above."""
+    if k < 2:
+        return m.mirror([0, 0, 1]).translate([*MOTORS[k], enc_tip(k)])
+    return m.rotate([0, 0, 90]).translate([*YAW_MOTOR, enc_tip(k)])
+
+
+def menc_board() -> Manifold:
+    """MT6701 board, chip toward the magnet (local frame)."""
+    h, b0 = ENC_SIDE / 2, ENC_AIR + ENC_CHIP
+    s = box(-h, h, -h, h, b0, ENC_BACK) + box(-1.5, 1.5, -1.5, 1.5, ENC_AIR, b0)
+    for sy in (-1, 1):
+        s -= cyl(1.1, b0 - 1, ENC_BACK + 1, 0, sy * ENC_HOLE)
+    return s
+
+
+def menc_screws(length) -> Manifold:
+    """Two M2 pan head screws through the board; the shank is drawn at the thread core."""
+    b0 = ENC_AIR + ENC_CHIP
+    m = Manifold()
+    for sy in (-1, 1):
+        m += cyl(ENC_HEAD[0], b0 - ENC_HEAD[1], b0, 0, sy * ENC_HOLE) + cyl(0.75, b0, b0 + length, 0, sy * ENC_HOLE)
+    return m
+
+
+ENC_SCREW_L = (3.0, 6.0, 6.0)                # M2 x 3 into the front plate, M2 x 6 into the post and the lid
+
+
+def enc_pocket() -> Manifold:
+    """Cut in the inner face of the front plate for the lower board, with a slot for the wires
+    on the side away from the sector (local frame)."""
+    h = ENC_SIDE / 2 + 0.2
+    c = box(-h, h, -h, h, -2.0, ENC_BACK) + box(-h - 6.0, -h + 1, -3.5, 3.5, -2.0, ENC_BACK - 1.0)
+    for sy in (-1, 1):
+        c += cyl(0.8, ENC_BACK - 1, ENC_BACK + 2.0, 0, sy * ENC_HOLE)             # M2, tapped, 0.6 mm of skin left
+        c += cyl(ENC_HEAD[0] + 0.5, -2.0, ENC_AIR + ENC_CHIP, 0, sy * ENC_HOLE)    # the heads overhang the board edge
+    return c
+
+
+def enc_seat(z_far) -> tuple:
+    """Block that carries a board, from the back of the board to z_far, and its cuts (local frame)."""
+    h = ENC_SEAT
+    s = bbox(-h, h, -h, h, ENC_BACK, z_far, r=3.0, top=0.0, bottom=0.6)
+    c = box(-h - 1, -h + 3.0, -3.5, 3.5, ENC_BACK - 1, ENC_BACK + 1.6)             # room for the soldered wires
+    for sy in (-1, 1):
+        c += cyl(0.8, ENC_BACK - 1, ENC_BACK + 5.0, 0, sy * ENC_HOLE)             # M2, tapped
+    return s, c
+
+
+def enc_items(k) -> list:
+    """Board and screws of encoder k in the plane frame (k = 0, 1) or the base frame (k = 2)."""
+    return [(f"encoder_m{k}", "pcb", enc_place(menc_board(), k)),
+            (f"enc_screw_m{k}", "steel", enc_place(menc_screws(ENC_SCREW_L[k]), k))]
+
+
+def enc_magnet(k) -> Manifold:
+    if k < 2:
+        f = F_LOW if k == 0 else F_UP
+        return drum_magnet(f, track(k)).translate([*MOTORS[k], 0])
+    tr = yaw_drum_track()
+    return drum_magnet(-F_YAW, (-tr[1], -tr[0])).mirror([0, 0, 1]).translate([*YAW_MOTOR, 0])
 
 
 def track(i):
@@ -1197,6 +1300,8 @@ def base_lid() -> Manifold:
     s = base_outline(zt, HB, top=LID_BEVEL)
     s += ccyl(15.0, zt - 6.0, zt + 0.1, bottom=0.8)                     # upper yaw bearing boss
     s += stop_blocks_yaw()
+    pad, pad_cut = enc_seat(zt + 0.1 - enc_tip(2))                      # d12: pad over the yaw drum for the board
+    s += enc_place(pad, 2)
     for x, y in LID_POSTS:
         s += cyl(POST_R, FLOOR + 0.3, zt + 0.1, x, y)
         s += Manifold.cylinder(8.0, POST_R, POST_R + 2.0, 48).translate([x, y, zt - 7.95])   # wider where it meets the lid
@@ -1205,9 +1310,9 @@ def base_lid() -> Manifold:
     for x, y in LID_POSTS:
         cut += cyl(1.25, FLOOR - 1, FLOOR + 0.3 + PLATE_SCREW_IN, x, y)   # M3 tapped from below
     vx, vy = LID_VENT                                                   # vents on the tail, never under the foot of the tower
-    for k in range(-2, 3):
-        cut += box(vx + 8 * k - 1.5, vx + 8 * k + 1.5, vy - 18, vy + 18, zt - 1, HB + 1)
-    return s - cut
+    for k in range(-2, 4):                                              # d12: six shorter slots, none over the encoder
+        cut += box(vx + 8 * k - 1.5, vx + 8 * k + 1.5, vy - 18, vy + 7.5, zt - 1, HB + 1)
+    return s - (cut + enc_place(pad_cut, 2))
 
 
 def yaw_arc_limits():
@@ -1296,8 +1401,7 @@ def yaw_cable(theta) -> Manifold:
 
 def yaw_drum() -> Manifold:
     """Same drum, shaft pointing up from the yaw motor face."""
-    zc = YS_Z0 + SEC_T - RIM_H / 2
-    tr = (zc - 4.0, zc + 4.0)
+    tr = yaw_drum_track()
     # drum() builds with the shaft toward -z from `face`; mirror for a shaft pointing up
     d = drum(-F_YAW, (-tr[1], -tr[0])).mirror([0, 0, 1])
     return d.translate([*YAW_MOTOR, 0])
@@ -1589,12 +1693,15 @@ def tower_items(phi):
         it.append((f"motor_{i}", "motor", motor(f).translate([mx, my, 0])))
         it.append((("motor_cup", "upper_cup")[i], "shell2", (motor_cup, upper_cup)[i]()))
         it.append((f"drum_{i}", "print2", drum(f, track(i)).translate([mx, my, 0])))
+        it.append((f"magnet_m{i}", "steel", enc_magnet(i)))
+        it += enc_items(i)
         it.append((f"cable_drum_{i}", "cable", cable_on_drum(i)))
         it.append((f"cable_sector_{i}", "cable", cable_on_sector(i, phi[i])))
     return it + bal_items(phi)
 
 
-def base_items(theta, lid=True):
+def base_items(theta, lid=True, enc=None):
+    """`enc` shows the yaw encoder board, which hangs under the lid (default: with the lid)."""
     it = [("base_tray", "shell", base_tray()), ("base_skirt", "shell", base_skirt()), ("base_pad", "cable", base_pad())]
     if lid:
         it.append(("base_lid", "shell", base_lid()))
@@ -1607,6 +1714,9 @@ def base_items(theta, lid=True):
     it.append(("ballast_counterweight", "steel", counterweight()))
     it.append(("motor_yaw", "motor", motor(F_YAW, toward=-1).translate([*YAW_MOTOR, 0])))
     it.append(("drum_yaw", "print2", yaw_drum()))
+    it.append(("magnet_m2", "steel", enc_magnet(2)))
+    if lid if enc is None else enc:
+        it += enc_items(2)
     it.append(("cable_yaw", "cable", yaw_cable(theta)))
     for k, at in enumerate(BTS_AT):
         pcb, sink = P.bts_model(*at)
@@ -1842,6 +1952,15 @@ def must_collide() -> list:
                 out.append(dict(test=name + " (must NOT touch)", blocked=bool(v <= 0.05), note=f"shared volume {v:.1f} mm3"))
             elif over == 6.0:
                 add(name, v, what)
+    for k in range(3):                                   # d12: the drum must reach the board if it sits 1.5 mm too far out
+        if k < 2:
+            f = F_LOW if k == 0 else F_UP
+            turning = drum(f, track(k)).translate([*MOTORS[k], 0]) + enc_magnet(k)
+            turning = turning.translate([0, 0, -1.5])
+        else:
+            turning = (yaw_drum() + enc_magnet(k)).translate([0, 0, 1.5])
+        fixed = enc_items(k)[0][2] + enc_items(k)[1][2]
+        add(f"{ENC_NAMES[k]} drum 1.5 mm toward its encoder board", (turning ^ fixed).volume(), "0.9 mm to the screw heads, 1.4 mm to the chip")
     ped = to_tower(chassis)
     for d in ((0, 0, -0.5),):
         add("chassis pushed 0.5 mm down into the pedestal", (ped.translate(list(d)) ^ pedestal()).volume(), "it stands on the top plate")
@@ -1852,7 +1971,7 @@ def _mass(name, m) -> float:
     v = m.volume()
     if name.startswith(("bearing", "bal_bearing")):
         return v * 7.85e-3 * 0.65
-    if name.startswith(("bolt", "nut", "magnet_g", "shaft", "stop_screw", "yaw_stop", "yaw_shaft", "bal_pin", "bal_axle",
+    if name.startswith(("bolt", "nut", "magnet_g", "magnet_m", "enc_screw", "shaft", "stop_screw", "yaw_stop", "yaw_shaft", "bal_pin", "bal_axle",
                         "bal_screw", "bal_nut", "bal_spring", "ballast")):
         return v * 7.85e-3
     if name.startswith("motor"):
@@ -2219,6 +2338,42 @@ def estop_press(force=40.0) -> dict:
                      "the rubber pad has to give at least the friction coefficient shown or the unit slides")
 
 
+def encoder_check() -> dict:
+    """Motor encoders (d12): gaps along the axis, what one count is worth at the handle, and
+    how many turns the motor makes over the range (the MT6701 is absolute within one turn)."""
+    counts = 16384
+    reach = dict(lower=L1 + L2, upper=L1 + L2, yaw=WS_X[1])            # longest lever from each axis to the handle
+    spans = dict(lower=PHI[0][1] - PHI[0][0], upper=PHI[1][1] - PHI[1][0], yaw=YAW[1] - YAW[0])
+    out = dict(sensor="MT6701, 14 bit, on the drum of each motor", counts_per_turn=counts,
+               magnet_mm=[MAG_D, MAG_H], air_gap_magnet_to_chip_mm=round(ENC_AIR + MAG_REC, 2),
+               air_gap_guide_mm=[0.5, 2.0],
+               air_gap_guide_source="secondary sources, not checked against the MagnTek datasheet; the chip reports "
+                                    "field too strong or too weak in its status bits, read them on the first power-up",
+               shaft_tip_to_magnet_mm=round(DRUM_TIP - MAG_REC - MAG_H, 2),
+               drum_tip_to_screw_heads_mm=round(ENC_AIR + ENC_CHIP - ENC_HEAD[1], 2),
+               drum_tip_to_front_plate_mm=round(enc_tip(0) - FRONT_T, 2),
+               lower_board_skin_left_mm=round(enc_tip(0) - ENC_BACK, 2),
+               upper_post_height_mm=round(enc_tip(1) - ENC_BACK - FRONT_T, 2),
+               lid_pad_height_mm=round(HB - LID_T - enc_tip(2) - ENC_BACK, 2), axes={})
+    for k, name in enumerate(ENC_NAMES):
+        ratio = RATIO_P if k < 2 else RATIO_Y
+        step = 360.0 / counts / ratio                                    # joint angle per count [deg]
+        if k < 2:
+            f = F_LOW if k == 0 else F_UP
+            turning = drum(f, track(k)).translate([*MOTORS[k], 0]) + enc_magnet(k)
+        else:
+            turning = yaw_drum() + enc_magnet(k)
+        fixed = enc_items(k)[0][2] + enc_items(k)[1][2]
+        out["axes"][name] = dict(
+            ratio=round(ratio, 2), joint_deg_per_count=round(step, 5),
+            handle_mm_per_count=round(math.radians(step) * reach[name], 4),
+            handle_mm_per_count_if_on_the_joint=round(math.radians(360.0 / counts) * reach[name], 3),
+            motor_turns_over_range=round(spans[name] * ratio / 360.0, 2),
+            start_window_deg=round(180.0 / ratio, 1),
+            drum_to_board_and_screws_mm=round(float(turning.min_gap(fixed, 10.0)), 2))
+    return out
+
+
 def anchor_check() -> list:
     """Each cable anchor: how much of its arm is left after all the cuts in the sector (only
     the screw hole may be missing), and the bending of the post under the cable pull."""
@@ -2349,6 +2504,11 @@ def export_scenes(out: Path):
     items_o, _ = assembly(None, 0.0, lid=False, cover=False)
     scene("open", [it for it in items_o if it[0] not in ("chassis_rear", "upper_cup", "motor_1")])
     scene("base", [it for it in base_items(0.0, lid=False)])
+    hide = ("chassis_rear", "upper_cup", "motor_cup", "motor_0", "motor_1", "drum_0", "cable_drum_0", "tower_cover")
+    scene("encoder", [it for it in items_o if it[0] not in hide and not it[0].startswith(("bal_", "cable_bal"))])
+    scene("encoder_yaw", [it for it in base_items(0.0, lid=False, enc=True)])
+    man["encoder_world_mm"] = [[float(v) for v in place_tower(to_tower(cyl(1, 0, 1).translate([*MOTORS[k], enc_tip(k)])), 0.0)
+                                .bounding_box()[:3]] for k in range(2)] + [[*YAW_MOTOR, enc_tip(2)]]
     scene("balance", [it for it in items_o if it[0] not in ("upper_cup",)])
     tilt = (25.0, -55.0, 40.0)
     items_g, _ = assembly(None, 15.0, gim=tilt)
@@ -2401,6 +2561,7 @@ def main():
     res["stop_clearance"] = stop_clearance()
     res["anchors"] = anchor_check()
     res["estop_press"] = estop_press()
+    res["encoders"] = encoder_check()
     res["must_collide"] = must_collide()
     res["balance_clearance"] = bal_clearance()
     res["force"] = force_map()
@@ -2409,7 +2570,7 @@ def main():
     plan_svg(RELEASE / "workspace_plan.svg")
     (RELEASE / "checks.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     export_scenes(HERE / "build")
-    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "stop_clearance", "must_collide", "balance_clearance", "force", "tipping", "stress")},
+    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "stop_clearance", "must_collide", "balance_clearance", "encoders", "force", "tipping", "stress")},
                      indent=1, default=float))
     print("sweep", json.dumps(res["sweep"], indent=1))
     print("gimbal sweep", json.dumps(res["gimbal_sweep"], indent=1))
