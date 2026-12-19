@@ -49,6 +49,10 @@ the head on the other side, see counterweight(); tipping() now pushes in every d
 
 d9: the yaw sector loses its five lightening holes (two of them cut the cable anchor arms)
 and the anchor arms become webs joined to the plate; anchor_check() watches all six anchors.
+
+d10: the e-stop leaves the top of the lid (it sat under the corner of the tower) for the side
+wall of the tail, on the side away from the arms. It stays inside the width of the round
+head. The estop_cup part is gone; estop_press() checks that a push on it does not tip the unit.
 """
 from __future__ import annotations
 
@@ -70,7 +74,7 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d9"
+VERSION = "d10"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
@@ -982,9 +986,8 @@ def base_outline(z0, z1, grow=0.0, top=0.0, bottom=0.0) -> Manifold:
 
 BTS_AT = ((-50.0, -15.0), (-28.0, 45.0), (28.0, 45.0))    # in the head: one on the arm side, two at the front
 ESP_AT = (23.0, -122.5)                # in the tail, USB toward the back wall
-ESTOP_AT = (22.0, -122.0)              # on the tail, on the side away from the arms (the user's left)
+ESTOP_AT = (-112.0, 66.0)              # d10: on the side wall of the tail away from the arms (world y, z); it points to +x
 LID_VENT = (-28.0, -116.0)             # vent slots on the tail, over the yaw motor
-ESTOP_SINK = 22.0                      # the collar of the e-stop sits this far below the lid top (d8: deeper, the tower corner passes over the button)
 LID_POSTS = [(-45.0, -145.0), (45.0, -145.0), (-68.0, 52.0), (68.0, 52.0)]   # posts under the lid, M3 from below
 POST_R = 5.0
 SWITCH = dict(x=-4.0, z=58.0, w=13.2, h=19.4)     # KCD1 rocker switch, 13 x 19 mm cut-out, on the back wall
@@ -1036,6 +1039,7 @@ def base_tray() -> Manifold:
     for x, y in LID_POSTS:                                             # cups that locate the lid posts
         s += (ccyl(POST_R + 2.2, FLOOR - 0.1, FLOOR + 5.0, top=1.0, x=x, y=y) ^ outline) - cyl(POST_R + 0.25, FLOOR, FLOOR + 6, x, y)
     s += ((cw_shape(FLOOR - 0.1, FLOOR + 14.0, g=2.4) - cw_shape(FLOOR - 0.2, FLOOR + 15.0, g=0.4)) ^ outline)   # kerb round the counterweight
+    s += estop_pad() ^ outline
     cut = bearing_pocket(FLOOR + 3.0, 14.1) + cyl(4.6, -1, FLOOR + 3.5)
     cut += cyl(P.M775_D / 2 + 0.6, FLOOR + 6, F_YAW + 1, mx, my)        # motor body (from above)
     cut += cyl(9.5, -1, FLOOR + 6.1, mx, my)                           # terminals
@@ -1048,6 +1052,7 @@ def base_tray() -> Manifold:
     cut += box(ESP_AT[0] - 6.5, ESP_AT[0] + 6.5, yb - 2, yb + 4, P.BOARD_Z - 3, P.BOARD_Z + 6)
     cut += box(SWITCH["x"] - SWITCH["w"] / 2, SWITCH["x"] + SWITCH["w"] / 2, yb - 2, yb + 4,
                SWITCH["z"] - SWITCH["h"] / 2, SWITCH["z"] + SWITCH["h"] / 2)
+    cut += estop_hole()
     for x, y in CW["bolts"]:
         cut += cyl(2.25, -1, FLOOR + 1, x, y)                          # M4 through the floor into the counterweight
     for side in (90.0, 180.0):                                         # vents in the head wall beside the drivers (front, arm side)
@@ -1124,25 +1129,34 @@ def ballast_plate_svg(fn: Path):
     fn.write_text("\n".join(out))
 
 
-CUP_R = 25.0                           # e-stop cup outer radius (inside 22.5 for the 40 mm collar)
+ESTOP_PAD = 2.6                        # the wall is this much thicker round the e-stop (5 mm in all)
 
 
-def estop_cup() -> Manifold:
-    """Cup that drops into the lid and carries the e-stop 14 mm below the lid top, so only
-    the button stands out. A flange with a chamfer under it sits in a countersink in the
-    lid; a key stops it turning. Printed floor down."""
-    x, y = ESTOP_AT
-    zf = HB - ESTOP_SINK
-    s = cyl(CUP_R, zf - 3.0, HB - 2.0, x, y)
-    s += Manifold.cylinder(2.0, CUP_R, CUP_R + 2.0, 96).translate([x, y, HB - 2.0])     # flange, 45 deg under
-    s += box(x - 3.0, x + 3.0, y + CUP_R - 1.0, y + CUP_R + 2.0, zf - 3.0, HB - 2.0)     # key
-    s -= cyl(CUP_R - 2.5, zf, HB + 1, x, y) + cyl(P.ESTOP_HOLE_D / 2, zf - 4, zf + 1, x, y)
-    return s
+def estop_pad() -> Manifold:
+    """Thicker patch inside the tail wall where the e-stop is mounted, down to the floor."""
+    y, z = ESTOP_AT
+    x1 = BASE_X - 2.4
+    return box(x1 - ESTOP_PAD, x1 + 0.1, y - 24.0, y + 24.0, FLOOR - 0.1, z + 24.0)
+
+
+def estop_hole() -> Manifold:
+    """22 mm panel hole through the side wall, with a 45 degree roof so it prints without support."""
+    y, z = ESTOP_AT
+    r = P.ESTOP_HOLE_D / 2
+    c = hcyl(r, 16.0, "x", (BASE_X - 3.0, y, z))
+    return Manifold.hull(c + box(BASE_X - 11.0, BASE_X + 5.0, y - 0.3, y + 0.3, z + 1.38 * r, z + 1.414 * r))
+
+
+def estop_model() -> Manifold:
+    """The 22 mm e-stop on the tail wall: body inside, 40 mm collar and the button outside."""
+    y, z = ESTOP_AT
+    return (hcyl(11.0, 46.0, "x", (BASE_X - 23.0, y, z)) + hcyl(20.0, 14.0, "x", (BASE_X + 7.0, y, z)) +
+            hcyl(14.0, 18.0, "x", (BASE_X + 23.0, y, z)))
 
 
 def base_lid() -> Manifold:
-    """Top of the base: upper yaw bearing, the yaw stops, the opening for the e-stop cup and
-    a wire slot. No screws on top: four posts reach down to the tray floor and take M3
+    """Top of the base: upper yaw bearing, the yaw stops and a wire slot (d10: nothing else
+    on top, the e-stop is on the tail wall). No screws on top: four posts reach down to the tray floor and take M3
     screws from below. Printed upside down (top face on the bed)."""
     zt = HB - LID_T
     s = base_outline(zt, HB, top=LID_BEVEL)
@@ -1153,10 +1167,6 @@ def base_lid() -> Manifold:
         s += Manifold.cylinder(8.0, POST_R, POST_R + 2.0, 48).translate([x, y, zt - 7.95])   # wider where it meets the lid
     cut = bearing_pocket(zt - 6.1, zt + 1.0) + cyl(6.5, zt, HB + 1)
     cut += pie(48, 60 + MOUNT, 120 + MOUNT, zt - 1, HB + 1, r_in=34)    # wire slot (tower turns +-40)
-    ex, ey = ESTOP_AT
-    cut += cyl(CUP_R + 0.2, zt - 1, HB + 1, ex, ey)                     # e-stop cup
-    cut += Manifold.cylinder(2.3, CUP_R + 0.2, CUP_R + 2.5, 96).translate([ex, ey, HB - 2.2])
-    cut += box(ex - 3.2, ex + 3.2, ey + CUP_R - 1.0, ey + CUP_R + 2.2, zt - 1, HB - 2.0)   # key way
     for x, y in LID_POSTS:
         cut += cyl(1.25, FLOOR - 1, FLOOR + 0.3 + PLATE_SCREW_IN, x, y)   # M3 tapped from below
     vx, vy = LID_VENT                                                   # vents on the tail, never under the foot of the tower
@@ -1553,7 +1563,6 @@ def base_items(theta, lid=True):
     it = [("base_tray", "shell", base_tray()), ("base_skirt", "shell", base_skirt()), ("base_pad", "cable", base_pad())]
     if lid:
         it.append(("base_lid", "shell", base_lid()))
-        it.append(("estop_cup", "shell2", estop_cup()))
     it.append(("yaw_sector", "print", yaw_sector().rotate([0, 0, theta])))
     it.append(("yaw_stop_screw", "steel", yaw_stop_screw(theta)))
     it.append(("yaw_shaft", "steel", yaw_shaft(theta)))
@@ -1570,9 +1579,7 @@ def base_items(theta, lid=True):
     w, d = P.ESP_PCB[0], P.ESP_PCB[1]                  # board, and the module 3 mm in from the edges
     esp = P.board(w, d, P.PCB_T, P.BOARD_Z) + P.board(w - 6, d - 6, 3.0, P.BOARD_Z + P.PCB_T)
     it.append(("esp32", "pcb2", esp.translate([*ESP_AT, 0])))
-    zf = HB - ESTOP_SINK                               # collar inside the cup, button above the lid
-    it.append(("e_stop", "estop", cyl(20, zf, zf + 14, *ESTOP_AT) + cyl(14, zf + 14, zf + 32, *ESTOP_AT) +
-               cyl(11, zf - 46, zf, *ESTOP_AT)))
+    it.append(("e_stop", "estop", estop_model()))
     return it
 
 
@@ -1624,7 +1631,6 @@ PRINTED = {
     "bal_ear_upper": (lambda: bal_ear(1), 1, [180, 0, 0]),
     "base_tray": (base_tray, 1, None),
     "base_skirt": (base_skirt, 1, None),                               # lip down
-    "estop_cup": (estop_cup, 1, None),
     "base_lid": (base_lid, 1, [180, 0, 0]),
     "yaw_sector": (yaw_sector, 1, [180, 0, 0]),
 }
@@ -2160,6 +2166,20 @@ def plan_svg(fn: Path):
     fn.write_text("\n".join(out))
 
 
+def estop_press(force=40.0) -> dict:
+    """A push on the e-stop (sideways, toward the arms) must neither tip the unit nor slide
+    it. The force is an assumed hard slap, not a datasheet value."""
+    tp = tipping()
+    w = tp["mass_kg"] * 9.81
+    h = ESTOP_AT[1] + PLATE_T + PAD_T
+    shift = force * h / w
+    lo, hi = tp["cg_sideways_range_mm"]
+    return dict(force_N=force, height_above_desk_mm=round(h, 1), pressure_point_moves_mm=round(shift, 1),
+                margin_mm=round(tp["support_mm"]["half_width"] + lo - shift, 1), friction_needed=round(force / w, 2),
+                note="margin to the edge of the support outline on the arm side, with the centre of mass at its worst; "
+                     "the rubber pad has to give at least the friction coefficient shown or the unit slides")
+
+
 def anchor_check() -> list:
     """Each cable anchor: how much of its arm is left after all the cuts in the sector (only
     the screw hole may be missing), and the bending of the post under the cable pull."""
@@ -2338,6 +2358,7 @@ def main():
     print("hand sweep", round(time.time() - t, 1), res["hand_sweep"]["colliding_pairs"])
     res["stop_clearance"] = stop_clearance()
     res["anchors"] = anchor_check()
+    res["estop_press"] = estop_press()
     res["must_collide"] = must_collide()
     res["balance_clearance"] = bal_clearance()
     res["force"] = force_map()

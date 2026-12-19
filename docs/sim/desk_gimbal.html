@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ทดลองจับ gimbal d8</title>
-<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d8 ที่มีแขน five-bar เสาหมุนบนฐานถ่วงแผ่นเหล็ก เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
+<title>ทดลองจับ gimbal d10</title>
+<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d10 ที่มีแขน five-bar เสาหมุนบนฐานถ่วงแผ่นเหล็ก เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,7 +49,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 </head>
 <body>
 <header>
-<h1>ลองจับแท่งเหลืองของ d8</h1>
+<h1>ลองจับแท่งเหลืองของ d10</h1>
 <p>นิ้วเดียวบนแท่งเหลือง: เอียงแท่ง สองนิ้วบนแท่ง: เลื่อนทั้งมือจับและบิดแท่ง ลากที่ว่าง: หมุนมุมกล้อง</p>
 </header>
 <main>
@@ -112,7 +112,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <p>ไม่มีท่าที่แกนซ้อนกันในช่วงนี้ ท่านั้นเกิดเมื่อ B ถึง 90°</p>
 </section>
 <section class="ans">
-<h2>d8 ฐานใหม่และพื้นที่ทำงานสมมาตร</h2>
+<h2>ฐานและพื้นที่ทำงานสมมาตร (d8 ถึง d10)</h2>
 <p>ฐานของ d8 เป็นหัวกลมรอบแกนหมุนเสากับหางที่ยื่นไปด้านหลัง ซ้ายขวาเหมือนกัน เสาตั้งตรงบนฐาน ไม่เฉียงแบบ d7 เสาเลื่อนไปทางฝั่งแขน 11 มม. จุดศูนย์ของมือจับจึงอยู่บนระนาบที่ผ่านแกนหมุนเสาพอดี พื้นที่ทำงานจึงเป็นรูปพัดที่ซ้ายขวาเท่ากัน กดปุ่ม มองจากบน เพื่อดู</p>
 <dl>
 <dt>ฐาน</dt><dd>หัวกลม 194 มม. หางกว้าง 114 ยาวรวม 252 มม.</dd>
@@ -121,12 +121,13 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <dt>ปริมาตรที่มือจับไปถึง</dt><dd>26.7 ลิตร</dd>
 <dt>กว้างที่ขอบไกล</dt><dd>566 มม. ข้างละ 283 มม.</dd>
 <dt>จุดศูนย์ถ่วง</dt><dd>เยื้องไปฝั่งแขน 9 มม.</dd>
-<dt>ระยะเผื่อการล้มต่ำสุด</dt><dd>28.3 มม.</dd>
+<dt>ระยะเผื่อการล้มต่ำสุด</dt><dd>28.5 มม.</dd>
 <dt>น้ำหนักทั้งเครื่อง</dt><dd>9.2 กก.</dd>
 </dl>
 <p>มุมล่างใกล้เสาถูกตัดออกเพราะ d8 หยุดแขนท่อนในตัวล่างไว้ที่ -95° ถ้าปล่อยให้ลงถึง -115° แบบ d7 ข้อศอกจะกวาดผ่านที่ที่หางของฐานอยู่ ลองกดปุ่ม มุมล่างใกล้เสา แล้วลากมือจับเข้าหาเสา</p>
 <p>เสากับแขนหนักอยู่ฝั่งเดียว ในหัวฐานอีกฝั่งจึงมีแผ่นเหล็กซ้อนหกชิ้น 2.4 กก. ถ่วงกลับ การล้มตรวจด้วยแรง 10 N หกแบบ: กดลง ยกขึ้น ผลักออก ดึงเข้า ดันด้านข้าง และดันเฉียง ทุกตำแหน่งและทุกมุมเสา</p>
-<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d8 เป็นผลจากโมเดล ยังไม่ได้พิมพ์ แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal และขอบพื้นที่ทำงาน ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (กวาดแขน 147 ท่า gimbal 250 ท่า มือ 390 ท่า ไม่ชน)</p>
+<p>d10 ย้ายปุ่มหยุดฉุกเฉินจากบนฝาหางไปไว้ที่ผนังข้างของหาง ฝั่งตรงข้ามแขน ปุ่มไม่อยู่ใต้มุมของเสาแล้ว และไม่ยื่นเกินความกว้างของหัวฐาน</p>
+<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d10 เป็นผลจากโมเดล ยังไม่ได้พิมพ์ แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal และขอบพื้นที่ทำงาน ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (กวาดแขน 147 ท่า gimbal 250 ท่า มือ 390 ท่า ไม่ชน)</p>
 </section>
 </aside>
 </main>
@@ -138,7 +139,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
 {
 const D = Math.PI / 180;
-// geometry from cad/desk/desk.py (d8), millimetres; PT = steel plate and rubber pad under the base
+// geometry from cad/desk/desk.py (d10), millimetres; PT = steel plate and rubber pad under the base
 const L1 = 200, L2 = 280, XJ = 13, ZL = 217, ZU = 307, GC = 101.2;
 const WS = {x0: 190, x1: 440, y0: 137, y1: 387}, YAW = 40, MOUNT = 90;   // d8: the tower sits square on the base, reach = three -z
 const Y0 = 101.2, PHI_MIN = -95;                                         // front plate from the yaw axis; lower joint limit
@@ -237,9 +238,9 @@ function slab(g, h0, h1, m, bevel = 0) {
 slab(0, -PT + 1, 0, mat.shell);                                     // skirt round the steel plate
 slab(6, -PT, -PT + 1, mat.dark);                                    // rubber pad
 slab(0, 0, 110, mat.shell, 3);
-const ES = [22, 122];                                               // e-stop on the tail, sunk into the lid (three x, z)
-cyl(27, 109.6, 110.4, 'y', mat.shell2, scene, [ES[0], 0, ES[1]]); cyl(22.5, 109.8, 110.6, 'y', mat.dark, scene, [ES[0], 0, ES[1]]);
-cyl(14, 96, 120, 'y', mat.red, scene, [ES[0], 0, ES[1]]);
+const ES = [66, 112];                                               // d10: e-stop on the tail side wall away from the arms (height, three z)
+cyl(20, 57, 71, 'x', mat.dark, scene, [0, ES[0], ES[1]]);           // 40 mm collar
+cyl(14, 71, 89, 'x', mat.red, scene, [0, ES[0], ES[1]]);            // button, inside the width of the round head
 box(-40, 40, 22, 74, 154.4, 155.4, mat.shell2, scene);              // recessed panel on the back wall: DC socket and switch
 cyl(6, 155, 156.5, 'z', mat.dark, scene, [-30, 58, 0]); box(-10.6, 2.6, 48.3, 67.7, 155, 157, mat.dark, scene);
 

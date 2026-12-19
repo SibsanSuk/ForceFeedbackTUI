@@ -86,6 +86,7 @@ def main():
     shot(man, "assembly", True, [mid[0] * 0.6, mid[1] * 0.6, 205.0], tw(-1.0, -0.6, 0.45), 1.5, "desk_rear")
     shot(man, "assembly", True, [mid[0], mid[1], 150.0], (0.0, -0.05, 1.0), 1.7, "desk_top")
     shot(man, "open", False, tw(-20.0, 30.0, 220.0), tw(-0.75, -1.0, 0.35), 0.8, "desk_open")
-    shot(man, "base", False, (0.0, -30.0, 50.0), (0.3, -0.6, 1.0), 0.78, "desk_base_open", hide=("e_stop",))
+    shot(man, "base", False, (0.0, -30.0, 50.0), (0.3, -0.6, 1.0), 0.78, "desk_base_open")
+    shot(man, "assembly", True, (40.0, -60.0, 150.0), (1.0, -0.25, 0.3), 1.05, "desk_estop")   # d10: e-stop on the tail wall
 
 main()
