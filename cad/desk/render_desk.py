@@ -1,6 +1,7 @@
 """Render the desk unit (run desk.py first).
 
     /Applications/Blender.app/Contents/MacOS/Blender -b -P cad/desk/render_desk.py
+    (add "-- gimbal" at the end for the two gimbal close-ups only)
 """
 import json
 import sys
@@ -27,6 +28,12 @@ def shot(man, key, product, target, direction, dist, name, lens=50, ortho=None, 
 
 def main():
     man = json.loads((RB.BUILD / "manifest.json").read_text())
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    g = man["gimbal_world_mm"]
+    shot(man, "gimbal", True, g, (0.8, 1.0, 0.5), 0.5, "desk_gimbal")
+    shot(man, "gimbal_open", False, g, (0.25, 1.0, 0.85), 0.42, "desk_gimbal_open")
+    if "gimbal" in only:
+        return
     tgt = (130.0, 60.0, 240.0)
     shot(man, "assembly", True, tgt, (0.62, 1.0, 0.42), 1.35, "desk_assembly")
     shot(man, "reach", True, (150.0, 110.0, 245.0), (0.62, 1.0, 0.42), 1.3, "desk_reach")
