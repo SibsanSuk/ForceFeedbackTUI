@@ -24,10 +24,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 aside{display:flex;flex-direction:column;gap:12px}
 section{background:var(--panel);border-radius:14px;padding:14px}
 h2{font-size:17px;margin:0 0 8px;font-weight:600}
-.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;align-items:center;gap:8px;font-size:15px;margin:6px 0}
+.row{display:grid;grid-template-columns:7.2em minmax(0,1fr) 4.2em;align-items:center;gap:8px;font-size:15px;margin:6px 0}
 .row b{text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
 .bar{position:relative;height:12px;border-radius:6px;background:light-dark(#e8ebee,#2b3036)}
-.bar i{position:absolute;top:-3px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-50%)}
+.bar i{position:absolute;top:-3px;width:5px;height:18px;border-radius:2px;background:var(--c,var(--ink));transform:translateX(-50%)}
+.sw{display:inline-block;width:.8em;height:.8em;border-radius:50%;background:var(--c);margin-inline-end:.4em;vertical-align:-.05em;box-shadow:0 0 0 1px var(--line)}
+.row .kind{font-size:13px;color:var(--mute)}
+h3{font-size:14px;margin:12px 0 2px;font-weight:600;color:var(--mute)}
 .bar.hot i{background:var(--red)}
 .bar::before,.bar::after{content:"";position:absolute;top:0;bottom:0;width:3px;background:var(--red);opacity:.6}
 .bar::before{left:0}.bar::after{right:0}
@@ -53,11 +56,17 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <div id="view"><canvas id="c" aria-label="แบบจำลอง 3 มิติ ลากแท่งสีเหลืองเพื่อขยับ"></canvas><div id="toast"></div><div id="hint">กำลังโหลดแบบจำลอง</div></div>
 <aside>
 <section>
-<h2>มุมที่ encoder ของ gimbal อ่านได้</h2>
-<div class="row"><span>A ก้มเงย</span><div class="bar" id="barA"><i></i></div><b id="vA">0°</b></div>
-<div class="row"><span>B ซ้ายขวา</span><div class="bar" id="barB"><i></i></div><b id="vB">0°</b></div>
-<div class="row"><span>C บิด</span><div class="bar free" id="barC"><i></i></div><b id="vC">0°</b></div>
+<h2>แกนทั้งหกและสีประจำแกน</h2>
+<h3>ที่มือจับ อ่านด้วย encoder ไม่มีมอเตอร์</h3>
+<div class="row" style="--c:#0072b2"><span><i class="sw"></i>A ก้มเงย</span><div class="bar" id="barA"><i></i></div><b id="vA">0°</b></div>
+<div class="row" style="--c:#009e73"><span><i class="sw"></i>B ซ้ายขวา</span><div class="bar" id="barB"><i></i></div><b id="vB">0°</b></div>
+<div class="row" style="--c:#f2b632"><span><i class="sw"></i>C บิด</span><div class="bar free" id="barC"><i></i></div><b id="vC">0°</b></div>
 <p class="note">ขีดแดงที่ปลายแถบคือตัวหยุด A ±110° B ±70° C หมุนได้รอบ</p>
+<h3>ที่เสา มีมอเตอร์ ให้แรงป้อนกลับ</h3>
+<div class="row" style="--c:#56b4e9"><span><i class="sw"></i>M1 ข้อล่าง</span><span class="kind">แขนท่อนในตัวล่าง</span><b id="vM1">0°</b></div>
+<div class="row" style="--c:#7f3c8d"><span><i class="sw"></i>M2 ข้อบน</span><span class="kind">แขนท่อนในตัวบน</span><b id="vM2">0°</b></div>
+<div class="row" style="--c:#cc79a7"><span><i class="sw"></i>M3 เสาหมุน</span><span class="kind">ทั้งเสารอบแกนตั้ง</span><b id="vM3">0°</b></div>
+<p class="note">ในแบบจำลอง ชิ้นที่หมุนรอบแกนไหนใช้สีของแกนนั้น เส้นบางคือแนวแกน มุม M1 และ M2 วัดจากแนวนอน</p>
 </section>
 <section>
 <h2>ตำแหน่งและทิศ</h2>
@@ -82,6 +91,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <button id="pMid">ท่ากลาง</button>
 <button id="pSide">เสาหมุนสุด 40°</button>
 <button id="pLow">มุมล่างใกล้เสา</button>
+<button id="axc" aria-pressed="true">สีแกน</button>
 </div>
 </section>
 <section class="ans">
@@ -148,6 +158,23 @@ const mat = {shell: M(0x3a3e44), shell2: M(0x2c2f34), arm: M(0xb9bdc3), yoke: M(
   sty: M(0xf2b632), steel: new THREE.MeshStandardMaterial({color: 0xc9ccd1, roughness: 0.3, metalness: 0.7}),
   red: M(0xe8251a), desk: M(0xcfc9bf), dark: M(0x1b1d20)};
 const hotA = M(0xe8251a), hotB = M(0xe8251a);
+// one colour per axis (Okabe-Ito set, told apart with colour-blind vision too); the part that turns about an axis wears it
+const AX = {A: 0x0072b2, B: 0x009e73, C: 0xf2b632, M1: 0x56b4e9, M2: 0x7f3c8d, M3: 0xcc79a7};
+const PLAIN = {A: 0x8f969e, B: 0x8f969e, C: 0xf2b632, M1: 0xb9bdc3, M2: 0xb9bdc3, M3: 0x3a3e44};
+const ax = Object.fromEntries(Object.keys(AX).map(k => [k, M(AX[k])]));
+const marks = [];                                                   // axis lines and letters, hidden with the colours
+function axisMark(k, parent, axis, a0, a1, at = [0, 0, 0]) {
+  const rod = cyl(1.6, a0, a1, axis, ax[k], parent, at); rod.castShadow = false;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), hex = '#' + AX[k].toString(16).padStart(6, '0');
+  g.fillStyle = hex; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill();
+  g.fillStyle = ['A', 'B', 'M2'].includes(k) ? '#fff' : '#15181b';
+  g.font = `600 ${k.length > 1 ? 54 : 72}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k, 64, 70);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, depthTest: false})); sp.renderOrder = 9; sp.scale.set(30, 30, 1);
+  const e = a1 + 16; sp.position.set(at[0] + (axis === 'x' ? e : 0), at[1] + (axis === 'y' ? e : 0), at[2] + (axis === 'z' ? e : 0));
+  parent.add(sp); marks.push(rod, sp);
+}
 
 function mesh(g, m, parent) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; parent.add(o); return o; }
 function box(x0, x1, y0, y1, z0, z1, m, parent, r = 0) {
@@ -187,7 +214,7 @@ const tower = new THREE.Group(); tower.position.z = -90; yawG.add(tower);
   const P3 = (x, h, yw) => new THREE.Vector3(x, h, -yw);
   const rect = [[X0 + 10, Y0w], [X1 - 10, Y0w], [X1, Y0w + 10], [X1, Y1w], [X0, Y1w], [X0, Y0w + 10]];
   mesh(new ConvexGeometry([...foot.map(q => P3(q[0] * 0.96, 110.6, q[1] * 0.96)), ...foot.map(q => P3(q[0] * 0.96, 112.6, q[1] * 0.96))]), mat.dark, yawG);
-  mesh(new ConvexGeometry([...foot.map(q => P3(q[0], 112.6, q[1])), ...foot.map(q => P3(q[0], 118.6, q[1]))]), mat.shell, yawG);
+  mesh(new ConvexGeometry([...foot.map(q => P3(q[0], 112.6, q[1])), ...foot.map(q => P3(q[0], 118.6, q[1]))]), ax.M3, yawG);
   mesh(new ConvexGeometry([...foot.map(q => P3(q[0], 118.6, q[1])), ...rect.map(q => P3(q[0], 134, q[1])), ...rect.map(q => P3(q[0], 140, q[1]))]), mat.shell, yawG);
 }
 box(-99.9, 97.7, 140, 391.7, 0, 119.7, mat.shell, tower, 14);
@@ -204,7 +231,7 @@ function bar(z0, z1, r0, r1, m) {
     e0.position.x = p[0]; e0.position.y = p[1]; e1.position.x = q[0]; e1.position.y = q[1];
   };
 }
-const proxL = bar(-26, -10, 15, 17, mat.arm), proxU = bar(-26, -10, 15, 17, mat.arm);
+const proxL = bar(-26, -10, 15, 17, ax.M1), proxU = bar(-26, -10, 15, 17, ax.M2);
 const distL = bar(-43, -27, 14, 17, mat.arm), distU = bar(-60, -44, 14, 17, mat.arm);
 const pins = [0, 1, 2].map(() => cyl(4, -66, -8, 'z', mat.steel, tower));
 
@@ -215,34 +242,46 @@ cyl(26, zg(-64), zg(-44), 'z', mat.arm, groot);                     // distal_up
 const stopBlk = box(19, 25.5, -3, 3, zg(-70), zg(-64), mat.yoke, groot);
 const stopPivot = new THREE.Group(); groot.add(stopPivot); stopPivot.add(stopBlk); stopPivot.rotation.z = 266 * D;
 const aG = new THREE.Group(); groot.add(aG);
-cyl(16, 107.2, 123.2, 'z', mat.yoke, aG);
-const web = box(-16, 16, 0, 64.5, 107.2, 123.2, mat.yoke, aG);
-const plate = box(-18, 18, 48.5, 64.5, -22, 123.2, mat.yoke, aG, 1);
-const plateEnd = cyl(18, 48.5, 64.5, 'y', mat.yoke, aG);
+cyl(16, 107.2, 123.2, 'z', ax.A, aG);
+const web = box(-16, 16, 0, 64.5, 107.2, 123.2, ax.A, aG);
+const plate = box(-18, 18, 48.5, 64.5, -22, 123.2, ax.A, aG, 1);
+const plateEnd = cyl(18, 48.5, 64.5, 'y', ax.A, aG);
 cyl(15, 88, 107.2, 'z', mat.cap, aG); cyl(15, 64.5, 83.7, 'y', mat.cap, aG);
-const bStops = [42, -42].map(a => { const g = new THREE.Group(); g.rotation.y = a * D; aG.add(g); return box(19, 26, 38, 49, -3, 3, mat.yoke, g); });
+const bStops = [42, -42].map(a => { const g = new THREE.Group(); g.rotation.y = a * D; aG.add(g); return box(19, 26, 38, 49, -3, 3, ax.A, g); });
 const bG = new THREE.Group(); aG.add(bG);
-cyl(16, 23, 47.5, 'y', mat.yoke, bG);
-const arm = box(-48, 0, 30, 46, -16, 16, mat.yoke, bG, 2);
-box(-48, -32, 0, 46, -16, 16, mat.yoke, bG, 2);
-cyl(16, -48, -32, 'x', mat.yoke, bG); cyl(15, -67.2, -48, 'x', mat.cap, bG);
+cyl(16, 23, 47.5, 'y', ax.B, bG);
+const arm = box(-48, 0, 30, 46, -16, 16, ax.B, bG, 2);
+box(-48, -32, 0, 46, -16, 16, ax.B, bG, 2);
+cyl(16, -48, -32, 'x', ax.B, bG); cyl(15, -67.2, -48, 'x', mat.cap, bG);
 const cG = new THREE.Group(); bG.add(cG);
-const sty = [cyl(14, -31, 80, 'x', mat.sty, cG), cyl(14, 80, 83, 'x', mat.sty, cG), box(-15, 60, 12.6, 14.4, -2.2, 2.2, mat.dark, cG)];
+const sty = [cyl(14, -31, 80, 'x', ax.C, cG), cyl(14, 80, 83, 'x', ax.C, cG), box(-15, 60, 12.6, 14.4, -2.2, 2.2, mat.dark, cG)];
+axisMark('A', aG, 'z', -34, 140); axisMark('B', bG, 'y', -40, 100); axisMark('C', cG, 'x', -84, 100);
+axisMark('M1', tower, 'z', -78, 4, [XJ, ZL, 0]); axisMark('M2', tower, 'z', -78, 4, [XJ, ZU, 0]);
+axisMark('M3', yawG, 'y', 392, 440);
+marks.push(cyl(22, 391.9, 393.4, 'y', ax.M3, yawG));          // cap on the tower top where the yaw axis comes out
 
 // ---------------------------------------------------------------- state -> pose
 const $ = id => document.getElementById(id);
-let flashA = 0, flashB = 0, link = 0;
+let flashA = 0, flashB = 0, link = 0, phi = [0, 0];
+$('axc').onclick = e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', on);
+  for (const k in AX) ax[k].color.setHex(on ? AX[k] : PLAIN[k]);
+  marks.forEach(m => { m.visible = on; });
+  update();
+};
 function update() {
   const P = [st.px, st.py], BL = elbow([XJ, ZL], P, false), BU = elbow([XJ, ZU], P, true);
   proxL([XJ, ZL], BL); proxU([XJ, ZU], BU); distL(BL, P); distU(BU, P);
   [BL, BU, P].forEach((q, k) => { pins[k].position.x = q[0]; pins[k].position.y = q[1]; });
   link = Math.atan2(P[1] - BU[1], P[0] - BU[0]) / D - PSI_REF;
+  phi = [Math.atan2(BL[1] - ZL, BL[0] - XJ) / D, Math.atan2(BU[1] - ZU, BU[0] - XJ) / D];
   yawG.rotation.y = st.th * D;
   groot.position.set(st.px, st.py, GC); groot.rotation.z = link * D;
   aG.rotation.z = st.A * D; bG.rotation.y = st.B * D; cG.rotation.x = st.C * D;
   const now = performance.now();
-  web.material = stopBlk.material = now < flashA ? hotA : mat.yoke;
-  arm.material = bStops[0].material = bStops[1].material = now < flashB ? hotB : mat.yoke;
+  web.material = now < flashA ? hotA : ax.A; stopBlk.material = now < flashA ? hotA : mat.yoke;
+  arm.material = now < flashB ? hotB : ax.B; bStops[0].material = bStops[1].material = now < flashB ? hotB : ax.A;
   readout();
 }
 function setBar(id, v, range) {
@@ -258,6 +297,7 @@ function readout() {
   $('dH').textContent = (st.py + PT).toFixed(0) + ' มม.';
   $('dR').textContent = (st.px - XJ).toFixed(0) + ' มม.';
   $('dT').textContent = st.th.toFixed(0) + '°';
+  $('vM1').textContent = phi[0].toFixed(0) + '°'; $('vM2').textContent = phi[1].toFixed(0) + '°'; $('vM3').textContent = st.th.toFixed(0) + '°';
   $('dL').textContent = link.toFixed(0) + '°';
   $('dP').textContent = (Math.asin(clamp(d.y, -1, 1)) / D).toFixed(0) + '°';
   $('dY').textContent = (Math.atan2(-d.z, d.x) / D).toFixed(0) + '°';
