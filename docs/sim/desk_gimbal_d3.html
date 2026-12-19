@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ทดลองจับ gimbal d3</title>
+<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d3 ที่มีแขน five-bar เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e4e7ea,#16191c);--panel:light-dark(#ffffff,#202428);--ink:light-dark(#15181b,#e9ecef);--mute:light-dark(#5b636b,#9aa3ab);--line:light-dark(#d3d8dc,#30363c);--yel:#f2b632;--red:#e8251a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+header{padding:14px 18px 6px;max-width:1240px;margin:auto}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.1;margin:0 0 4px;font-weight:600}
+header p{margin:0;color:var(--mute);font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;max-width:1240px;margin:auto;padding:10px 18px 24px}
+#view{position:relative;height:min(74vh,720px);border-radius:14px;overflow:hidden;background:light-dark(#d9dde1,#1d2125)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--red);color:#fff;font-weight:600;padding:6px 14px;border-radius:999px;opacity:0;transition:opacity .15s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+#hint{position:absolute;left:10px;bottom:10px;right:10px;font-size:13px;color:var(--mute);pointer-events:none}
+aside{display:flex;flex-direction:column;gap:12px}
+section{background:var(--panel);border-radius:14px;padding:14px}
+h2{font-size:17px;margin:0 0 8px;font-weight:600}
+.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;align-items:center;gap:8px;font-size:15px;margin:6px 0}
+.row b{text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
+.bar{position:relative;height:12px;border-radius:6px;background:light-dark(#e8ebee,#2b3036)}
+.bar i{position:absolute;top:-3px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-50%)}
+.bar.hot i{background:var(--red)}
+.bar::before,.bar::after{content:"";position:absolute;top:0;bottom:0;width:3px;background:var(--red);opacity:.6}
+.bar::before{left:0}.bar::after{right:0}
+.bar.free::before,.bar.free::after{display:none}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0;font-size:15px}
+dt{color:var(--mute)}dd{margin:0;font-variant-numeric:tabular-nums;text-align:end}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--yel);height:32px}
+.ans p{margin:0 0 8px;font-size:15px}.ans p:last-child{margin:0}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#view{height:62vh}}
+</style>
+</head>
+<body>
+<header>
+<h1>ลองจับแท่งเหลืองของ d3</h1>
+<p>นิ้วเดียวบนแท่งเหลือง: เอียงแท่ง สองนิ้วบนแท่ง: เลื่อนทั้งมือจับและบิดแท่ง ลากที่ว่าง: หมุนมุมกล้อง</p>
+</header>
+<main>
+<div id="view"><canvas id="c" aria-label="แบบจำลอง 3 มิติ ลากแท่งสีเหลืองเพื่อขยับ"></canvas><div id="toast"></div><div id="hint">กำลังโหลดแบบจำลอง</div></div>
+<aside>
+<section>
+<h2>มุมที่ encoder ของ gimbal อ่านได้</h2>
+<div class="row"><span>A ก้มเงย</span><div class="bar" id="barA"><i></i></div><b id="vA">0°</b></div>
+<div class="row"><span>B ซ้ายขวา</span><div class="bar" id="barB"><i></i></div><b id="vB">0°</b></div>
+<div class="row"><span>C บิด</span><div class="bar free" id="barC"><i></i></div><b id="vC">0°</b></div>
+<p class="note">ขีดแดงที่ปลายแถบคือตัวหยุด A ±110° B ±70° C หมุนได้รอบ</p>
+</section>
+<section>
+<h2>ตำแหน่งและทิศ</h2>
+<dl>
+<dt>ความสูงจุดศูนย์ gimbal</dt><dd id="dH"></dd>
+<dt>ระยะออกจากแนวข้อต่อ</dt><dd id="dR"></dd>
+<dt>มุมเสา</dt><dd id="dT"></dd>
+<dt>ท่อนนอกตัวบนหมุนจากท่ากลาง</dt><dd id="dL"></dd>
+<dt>แท่งเงยจากแนวนอน</dt><dd id="dP"></dd>
+<dt>แท่งหันจากแนวตรง</dt><dd id="dY"></dd>
+</dl>
+</section>
+<section>
+<h2>เมาส์และปุ่ม</h2>
+<div class="btns" role="group" aria-label="การลากด้วยนิ้วเดียวหรือเมาส์">
+<button id="mTilt" aria-pressed="true">ลากแล้วเอียง</button>
+<button id="mMove" aria-pressed="false">ลากแล้วเลื่อน</button>
+</div>
+<label class="note" for="roll">บิดแท่ง (แกน C)</label>
+<input id="roll" type="range" min="-180" max="180" step="1" value="0">
+<div class="btns">
+<button id="pMid">ท่ากลาง</button>
+<button id="pSide">เสาหมุนสุด 40°</button>
+<button id="pLow">มุมล่างใกล้เสา</button>
+</div>
+</section>
+<section class="ans">
+<h2>แกนซ้ายขวาจะติดไหม</h2>
+<p>รุ่น d3 ขยายแกน B จาก ±40° เป็น ±70° แกน B หมุนบนลูกปืน 608 สองตัวในแผ่น a_yoke เกินไปราว 4° แขนของ inner_yoke จะชนก้อนหยุดใต้แผ่น</p>
+<p>ตอนเลื่อนมือจับไปด้านข้างจนเสาหมุนสุด 40° gimbal หมุนไปกับเสา ถ้ายังถือแท่งชี้ตรงมาหาตัว แกน B ใช้ไป 40° แล้ว ยังหันออกด้านนอกได้อีกราว 30° (d2 เหลือแค่ราว 4°) ลองกดปุ่ม เสาหมุนสุด 40° แล้วลากแท่งออกด้านนอก</p>
+<p>ไม่มีท่าที่แกนซ้อนกันในช่วงนี้ ท่านั้นเกิดเมื่อ B ถึง 90°</p>
+<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d3 แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (225 ท่า ไม่ชน)</p>
+</section>
+</aside>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const D = Math.PI / 180;
+// geometry from cad/desk/desk.py (d3), millimetres
+const L1 = 180, L2 = 240, XJ = 13, ZL = 217, ZU = 307, GC = -188.2;
+const WS = {x0: 128, x1: 378, y0: 137, y1: 387}, YAW = 40;
+const AR = 110, BR = 70, A_HIT = 113, B_HIT = 74;
+const RG = 90 - GC;                           // gimbal centre to the tower plane, sideways (278.2)
+
+function elbow(J, P, up) {
+  const dx = P[0] - J[0], dy = P[1] - J[1], d = Math.hypot(dx, dy);
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const mx = J[0] + a * dx / d, my = J[1] + a * dy / d;
+  const c1 = [mx - h * dy / d, my + h * dx / d], c2 = [mx + h * dy / d, my - h * dx / d];
+  return (c1[1] > c2[1]) === up ? c1 : c2;
+}
+const psiUp = (px, py) => { const B = elbow([XJ, ZU], [px, py], true); return Math.atan2(py - B[1], px - B[0]) / D; };
+const PSI_REF = psiUp(253, 262);
+const wrap = a => ((a + 540) % 360) - 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+const st = {px: 253, py: 262, th: 0, A: 0, B: 0, C: 0};
+
+// ---------------------------------------------------------------- scene
+const view = document.getElementById('view'), canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 5, 6000);
+camera.position.set(760, 470, -640);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(500, 900, -300); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -600, right: 600, top: 600, bottom: -600, near: 100, far: 2500});
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.7); fill.position.set(-600, 300, 500); scene.add(fill);
+
+const M = c => new THREE.MeshStandardMaterial({color: c, roughness: 0.55, metalness: 0.05});
+const mat = {shell: M(0x3a3e44), shell2: M(0x2c2f34), arm: M(0xb9bdc3), yoke: M(0x8f969e), cap: M(0x2a2d31),
+  sty: M(0xf2b632), steel: new THREE.MeshStandardMaterial({color: 0xc9ccd1, roughness: 0.3, metalness: 0.7}),
+  red: M(0xe8251a), desk: M(0xcfc9bf), dark: M(0x1b1d20)};
+const hotA = M(0xe8251a), hotB = M(0xe8251a);
+
+function mesh(g, m, parent) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; parent.add(o); return o; }
+function box(x0, x1, y0, y1, z0, z1, m, parent, r = 0) {
+  const g = r ? new RoundedBoxGeometry(x1 - x0, y1 - y0, z1 - z0, 3, r) : new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+  const o = mesh(g, m, parent); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return o;
+}
+function cyl(r, a0, a1, axis, m, parent, at = [0, 0, 0]) {
+  const g = new THREE.CylinderGeometry(r, r, a1 - a0, 48);
+  if (axis === 'x') g.rotateZ(-Math.PI / 2); else if (axis === 'z') g.rotateX(Math.PI / 2);
+  const o = mesh(g, m, parent), c = (a0 + a1) / 2;
+  o.position.set(at[0] + (axis === 'x' ? c : 0), at[1] + (axis === 'y' ? c : 0), at[2] + (axis === 'z' ? c : 0));
+  return o;
+}
+
+// desk and fixed base (three: x = world x, y = up, z = -world y)
+const desk = mesh(new THREE.PlaneGeometry(3000, 3000), mat.desk, scene); desk.rotation.x = -Math.PI / 2; desk.castShadow = false;
+box(-110, 110, 0, 110, 0, 146, mat.shell, scene, 8);
+cyl(86, 0, 110, 'y', mat.shell, scene);
+cyl(20, 110, 124, 'y', mat.shell2, scene, [85, 0, 118]); cyl(14, 124, 142, 'y', mat.red, scene, [85, 0, 118]);
+
+// tower: turns with yaw; children use the plane frame (x, height, depth) shifted by -90 in z
+const yawG = new THREE.Group(); scene.add(yawG);
+const tower = new THREE.Group(); tower.position.z = -90; yawG.add(tower);
+box(-95, 93, 110.6, 140, 0, 120, mat.shell2, tower, 6);
+box(-95, 93, 140, 387, 0, 120, mat.shell, tower, 10);
+for (const y of [ZL, ZU]) { cyl(30, -1.5, 0.5, 'z', mat.shell2, tower, [XJ, y, 0]); cyl(4, -26, 0, 'z', mat.steel, tower, [XJ, y, 0]); }
+
+function bar(z0, z1, r0, r1, m) {
+  const g = new THREE.Group(); tower.add(g);
+  const b = mesh(new THREE.BoxGeometry(1, 2 * Math.min(r0, r1), z1 - z0), m, g);
+  const e0 = cyl(r0, z0, z1, 'z', m, g), e1 = cyl(r1, z0, z1, 'z', m, g);
+  return (p, q) => {
+    const dx = q[0] - p[0], dy = q[1] - p[1];
+    b.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (z0 + z1) / 2);
+    b.scale.x = Math.hypot(dx, dy); b.rotation.z = Math.atan2(dy, dx);
+    e0.position.x = p[0]; e0.position.y = p[1]; e1.position.x = q[0]; e1.position.y = q[1];
+  };
+}
+const proxL = bar(-26, -10, 15, 17, mat.arm), proxU = bar(-26, -10, 15, 17, mat.arm);
+const distL = bar(-43, -27, 14, 17, mat.arm), distU = bar(-60, -44, 14, 17, mat.arm);
+const pins = [0, 1, 2].map(() => cyl(4, -66, -8, 'z', mat.steel, tower));
+
+// gimbal: G frame at the centre C, turned by the link angle; A, B, C nested
+const groot = new THREE.Group(); tower.add(groot);
+const zg = pz => pz - GC;                                           // plane depth -> G z
+cyl(26, zg(-64), zg(-44), 'z', mat.arm, groot);                     // distal_up disc
+const stopBlk = box(19, 25.5, -3, 3, zg(-70), zg(-64), mat.yoke, groot);
+const stopPivot = new THREE.Group(); groot.add(stopPivot); stopPivot.add(stopBlk); stopPivot.rotation.z = 266 * D;
+const aG = new THREE.Group(); groot.add(aG);
+cyl(16, 107.2, 123.2, 'z', mat.yoke, aG);
+const web = box(-16, 16, 0, 64.5, 107.2, 123.2, mat.yoke, aG);
+const plate = box(-18, 18, 48.5, 64.5, -22, 123.2, mat.yoke, aG, 1);
+const plateEnd = cyl(18, 48.5, 64.5, 'y', mat.yoke, aG);
+cyl(15, 88, 107.2, 'z', mat.cap, aG); cyl(15, 64.5, 83.7, 'y', mat.cap, aG);
+const bStops = [42, -42].map(a => { const g = new THREE.Group(); g.rotation.y = a * D; aG.add(g); return box(19, 26, 38, 49, -3, 3, mat.yoke, g); });
+const bG = new THREE.Group(); aG.add(bG);
+cyl(16, 23, 47.5, 'y', mat.yoke, bG);
+const arm = box(-48, 0, 30, 46, -16, 16, mat.yoke, bG, 2);
+box(-48, -32, 0, 46, -16, 16, mat.yoke, bG, 2);
+cyl(16, -48, -32, 'x', mat.yoke, bG); cyl(15, -67.2, -48, 'x', mat.cap, bG);
+const cG = new THREE.Group(); bG.add(cG);
+const sty = [cyl(14, -31, 80, 'x', mat.sty, cG), cyl(14, 80, 83, 'x', mat.sty, cG), box(-15, 60, 12.6, 14.4, -2.2, 2.2, mat.dark, cG)];
+
+// ---------------------------------------------------------------- state -> pose
+const $ = id => document.getElementById(id);
+let flashA = 0, flashB = 0, link = 0;
+function update() {
+  const P = [st.px, st.py], BL = elbow([XJ, ZL], P, false), BU = elbow([XJ, ZU], P, true);
+  proxL([XJ, ZL], BL); proxU([XJ, ZU], BU); distL(BL, P); distU(BU, P);
+  [BL, BU, P].forEach((q, k) => { pins[k].position.x = q[0]; pins[k].position.y = q[1]; });
+  link = Math.atan2(P[1] - BU[1], P[0] - BU[0]) / D - PSI_REF;
+  yawG.rotation.y = st.th * D;
+  groot.position.set(st.px, st.py, GC); groot.rotation.z = link * D;
+  aG.rotation.z = st.A * D; bG.rotation.y = st.B * D; cG.rotation.x = st.C * D;
+  const now = performance.now();
+  web.material = stopBlk.material = now < flashA ? hotA : mat.yoke;
+  arm.material = bStops[0].material = bStops[1].material = now < flashB ? hotB : mat.yoke;
+  readout();
+}
+function setBar(id, v, range) {
+  const el = $(id); el.querySelector('i').style.left = (50 + 50 * v / range) + '%';
+  el.classList.toggle('hot', range < 180 && Math.abs(v) > range - 1.5);
+}
+function stylusDirWorld() { return new THREE.Vector3(1, 0, 0).transformDirection(cG.matrixWorld); }
+function readout() {
+  scene.updateMatrixWorld();
+  setBar('barA', st.A, AR); setBar('barB', st.B, BR); setBar('barC', st.C, 180);
+  $('vA').textContent = st.A.toFixed(0) + '°'; $('vB').textContent = st.B.toFixed(0) + '°'; $('vC').textContent = st.C.toFixed(0) + '°';
+  const d = stylusDirWorld();
+  $('dH').textContent = st.py.toFixed(0) + ' มม.';
+  $('dR').textContent = (st.px - XJ).toFixed(0) + ' มม.';
+  $('dT').textContent = st.th.toFixed(0) + '°';
+  $('dL').textContent = link.toFixed(0) + '°';
+  $('dP').textContent = (Math.asin(clamp(d.y, -1, 1)) / D).toFixed(0) + '°';
+  $('dY').textContent = (Math.atan2(-d.z, d.x) / D).toFixed(0) + '°';
+  $('roll').value = Math.round(st.C);
+}
+const toast = $('toast'); let toastT = 0;
+function warn(msg) { toast.textContent = msg; toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), 700); }
+
+// stylus direction wanted in the world -> encoder angles, held by the stops
+function aimWorld(d) {
+  const dp = d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -st.th * D);
+  let B = Math.asin(clamp(-dp.z, -1, 1)) / D;
+  let A = wrap(Math.atan2(dp.y, dp.x) / D - link);
+  if (Math.abs(A) > AR) { A = clamp(A, -AR, AR); flashA = performance.now() + 400; warn(`A ชนตัวหยุด (${A > 0 ? '+' : '-'}${A_HIT}°)`); }
+  if (Math.abs(B) > BR) { B = clamp(B, -BR, BR); flashB = performance.now() + 400; warn(`B ชนตัวหยุด (${B > 0 ? '+' : '-'}${B_HIT}°)`); }
+  st.A = A; st.B = B;
+}
+// gimbal centre wanted in the world -> handle position and tower angle
+function moveTo(t) {
+  const r = Math.hypot(t.x, t.z);
+  const px = Math.sqrt(Math.max(0, r * r - RG * RG));
+  const th = (Math.atan2(-t.z, t.x) - Math.atan2(RG, px)) / D;
+  const want = {px, py: t.y, th};
+  st.px = clamp(px, WS.x0, WS.x1); st.py = clamp(t.y, WS.y0, WS.y1); st.th = clamp(th, -YAW, YAW);
+  if (st.px !== want.px || st.py !== want.py) warn('มือจับสุดพื้นที่ใช้งาน');
+  else if (st.th !== want.th) warn('เสาหมุนสุด 40°');
+}
+
+// ---------------------------------------------------------------- input
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(230, 250, -150); controls.enableDamping = true; controls.minDistance = 250; controls.maxDistance = 2500;
+controls.maxPolarAngle = 88 * D;
+const ray = new THREE.Raycaster(), ptrs = new Map();
+let mode = 'tilt', grab = null;
+function ndc(x, y) { const r = canvas.getBoundingClientRect(); return new THREE.Vector2((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); }
+function onPlane(x, y, plane) { ray.setFromCamera(ndc(x, y), camera); const v = new THREE.Vector3(); return ray.ray.intersectPlane(plane, v) ? v : null; }
+function mid() { const ps = [...ptrs.values()].filter(p => p.grab); const n = ps.length; return [ps.reduce((s, p) => s + p.x, 0) / n, ps.reduce((s, p) => s + p.y, 0) / n]; }
+function twist() { const ps = [...ptrs.values()].filter(p => p.grab); return Math.atan2(ps[1].y - ps[0].y, ps[1].x - ps[0].x) / D; }
+function startPhase() {
+  const [x, y] = mid(), n = [...ptrs.values()].filter(p => p.grab).length;
+  scene.updateMatrixWorld();
+  const centre = new THREE.Vector3(); groot.getWorldPosition(centre);
+  const hit = grab.hit || centre;
+  const nrm = new THREE.Vector3(); camera.getWorldDirection(nrm);
+  grab.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(nrm, hit);
+  grab.last = onPlane(x, y, grab.plane) || hit.clone();
+  grab.two = n >= 2;
+  if (grab.two) { grab.tw0 = twist(); grab.c0 = st.C; }
+  grab.dir = stylusDirWorld();
+}
+// listen before OrbitControls sees the event, so a grab does not also orbit
+canvas.addEventListener('pointerdown', e => {
+  const p = {x: e.clientX, y: e.clientY, grab: false};
+  if (grab) { p.grab = true; ptrs.set(e.pointerId, p); e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); startPhase(); return; }
+  ptrs.set(e.pointerId, p);
+  if (ptrs.size > 1) return;
+  ray.setFromCamera(ndc(e.clientX, e.clientY), camera);
+  const h = ray.intersectObjects(sty, false)[0];
+  if (!h) return;
+  e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); p.grab = true;
+  const loc = cG.worldToLocal(h.point.clone());
+  grab = {s: Math.abs(loc.x) < 25 ? (loc.x < 0 ? -25 : 25) : loc.x, hit: h.point.clone(), shift: e.shiftKey};
+  startPhase();
+}, {capture: true});
+addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  p.x = e.clientX; p.y = e.clientY;
+  if (!grab || !p.grab) return;
+  const [x, y] = mid(), hit = onPlane(x, y, grab.plane); if (!hit) return;
+  if (grab.two || mode === 'move' || grab.shift) {
+    const c = new THREE.Vector3(); groot.getWorldPosition(c);
+    moveTo(c.add(hit.clone().sub(grab.last)));
+    grab.last = hit;
+    update(); aimWorld(grab.dir);
+    if (grab.two) st.C = wrap(grab.c0 - (twist() - grab.tw0));
+  } else {
+    const c = new THREE.Vector3(); groot.getWorldPosition(c);
+    const d = hit.sub(c); if (grab.s < 0) d.negate();
+    if (d.lengthSq() > 1) aimWorld(d.normalize());
+  }
+  update(); save();
+});
+function up(e) {
+  const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+  if (!grab || !p || !p.grab) return;
+  if ([...ptrs.values()].some(q => q.grab)) { startPhase(); return; }
+  grab = null;
+}
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+
+for (const [id, m] of [['mTilt', 'tilt'], ['mMove', 'move']]) $(id).onclick = () => {
+  mode = m; $('mTilt').setAttribute('aria-pressed', m === 'tilt'); $('mMove').setAttribute('aria-pressed', m === 'move'); save();
+};
+$('roll').oninput = e => { st.C = +e.target.value; update(); save(); };
+function preset(px, py, th) {
+  scene.updateMatrixWorld(); const d = new THREE.Vector3(1, 0, 0);       // stylus aimed straight at the user
+  Object.assign(st, {px, py, th, C: 0}); update(); aimWorld(d); update(); save();
+}
+$('pMid').onclick = () => preset(253, 262, 0);
+$('pSide').onclick = () => preset(253, 262, 40);
+$('pLow').onclick = () => preset(128, 137, 0);
+
+// ---------------------------------------------------------------- loop
+function size() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(size); ro.observe(view);
+function save() { /* state is read by claude.hot when the page reloads */ }
+window.claude?.hot?.snapshot?.(() => ({st, mode}));
+function start(data) {
+  if (data && data.st) Object.assign(st, data.st);
+  if (data && data.mode === 'move') $('mMove').click();
+  size(); update();
+  $('hint').textContent = 'แท่งเหลืองคือมือจับ ขีดดำบนแท่งช่วยให้เห็นการบิด';
+  renderer.setAnimationLoop(() => { controls.update(); if (flashA || flashB) update(); renderer.render(scene, camera); });
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

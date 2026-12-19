@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ทดลองจับ gimbal d3</title>
-<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d3 ที่มีแขน five-bar เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
+<title>ทดลองจับ gimbal d5</title>
+<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d5 ที่มีแขน five-bar เสาหมุนบนฐานถ่วงแผ่นเหล็ก เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -46,7 +46,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 </head>
 <body>
 <header>
-<h1>ลองจับแท่งเหลืองของ d3</h1>
+<h1>ลองจับแท่งเหลืองของ d5</h1>
 <p>นิ้วเดียวบนแท่งเหลือง: เอียงแท่ง สองนิ้วบนแท่ง: เลื่อนทั้งมือจับและบิดแท่ง ลากที่ว่าง: หมุนมุมกล้อง</p>
 </header>
 <main>
@@ -62,7 +62,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <section>
 <h2>ตำแหน่งและทิศ</h2>
 <dl>
-<dt>ความสูงจุดศูนย์ gimbal</dt><dd id="dH"></dd>
+<dt>ความสูงจุดศูนย์ gimbal จากโต๊ะ</dt><dd id="dH"></dd>
 <dt>ระยะออกจากแนวข้อต่อ</dt><dd id="dR"></dd>
 <dt>มุมเสา</dt><dd id="dT"></dd>
 <dt>ท่อนนอกตัวบนหมุนจากท่ากลาง</dt><dd id="dL"></dd>
@@ -86,10 +86,14 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 </section>
 <section class="ans">
 <h2>แกนซ้ายขวาจะติดไหม</h2>
-<p>รุ่น d3 ขยายแกน B จาก ±40° เป็น ±70° แกน B หมุนบนลูกปืน 608 สองตัวในแผ่น a_yoke เกินไปราว 4° แขนของ inner_yoke จะชนก้อนหยุดใต้แผ่น</p>
+<p>gimbal ของ d5 เหมือน d3 และ d4 ทุกอย่าง แกน B กว้าง ±70° (d2 ±40°) แกน B หมุนบนลูกปืน 608 สองตัวในแผ่น a_yoke เกินไปราว 4° แขนของ inner_yoke จะชนก้อนหยุดใต้แผ่น</p>
 <p>ตอนเลื่อนมือจับไปด้านข้างจนเสาหมุนสุด 40° gimbal หมุนไปกับเสา ถ้ายังถือแท่งชี้ตรงมาหาตัว แกน B ใช้ไป 40° แล้ว ยังหันออกด้านนอกได้อีกราว 30° (d2 เหลือแค่ราว 4°) ลองกดปุ่ม เสาหมุนสุด 40° แล้วลากแท่งออกด้านนอก</p>
 <p>ไม่มีท่าที่แกนซ้อนกันในช่วงนี้ ท่านั้นเกิดเมื่อ B ถึง 90°</p>
-<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d3 แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (225 ท่า ไม่ชน)</p>
+</section>
+<section class="ans">
+<h2>ฐานถ่วงของ d5</h2>
+<p>แผ่นสีเทาเงินใต้ฐานคือแผ่นเหล็กหนา 10 มม. หนัก 3.4 กก. แขนและมือจับยื่นออกไปฝั่งเดียว ใน d4 ถ้าผลักมือจับออก 10 N ที่ตำแหน่งสูงสุด เครื่องจะล้ม แผ่นนี้ทำให้ตั้งได้เองโดยไม่ต้องยึดโต๊ะ เครื่องทั้งหมดจึงสูงขึ้น 10 มม.</p>
+<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d5 แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (225 ท่า ไม่ชน)</p>
 </section>
 </aside>
 </main>
@@ -100,10 +104,11 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 {
 const D = Math.PI / 180;
-// geometry from cad/desk/desk.py (d3), millimetres
+// geometry from cad/desk/desk.py (d5), millimetres; PT = steel plate under the base
 const L1 = 180, L2 = 240, XJ = 13, ZL = 217, ZU = 307, GC = -188.2;
 const WS = {x0: 128, x1: 378, y0: 137, y1: 387}, YAW = 40;
 const AR = 110, BR = 70, A_HIT = 113, B_HIT = 74;
+const PT = 10;
 const RG = 90 - GC;                           // gimbal centre to the tower plane, sideways (278.2)
 
 function elbow(J, P, up) {
@@ -156,7 +161,8 @@ function cyl(r, a0, a1, axis, m, parent, at = [0, 0, 0]) {
 }
 
 // desk and fixed base (three: x = world x, y = up, z = -world y)
-const desk = mesh(new THREE.PlaneGeometry(3000, 3000), mat.desk, scene); desk.rotation.x = -Math.PI / 2; desk.castShadow = false;
+const desk = mesh(new THREE.PlaneGeometry(3000, 3000), mat.desk, scene); desk.rotation.x = -Math.PI / 2; desk.castShadow = false; desk.position.y = -PT;
+box(-109.5, 109.5, -PT, 0, 0.5, 145.5, mat.steel, scene); cyl(85.5, -PT, 0, 'y', mat.steel, scene);   // ballast plate (d5)
 box(-110, 110, 0, 110, 0, 146, mat.shell, scene, 8);
 cyl(86, 0, 110, 'y', mat.shell, scene);
 cyl(20, 110, 124, 'y', mat.shell2, scene, [85, 0, 118]); cyl(14, 124, 142, 'y', mat.red, scene, [85, 0, 118]);
@@ -230,7 +236,7 @@ function readout() {
   setBar('barA', st.A, AR); setBar('barB', st.B, BR); setBar('barC', st.C, 180);
   $('vA').textContent = st.A.toFixed(0) + '°'; $('vB').textContent = st.B.toFixed(0) + '°'; $('vC').textContent = st.C.toFixed(0) + '°';
   const d = stylusDirWorld();
-  $('dH').textContent = st.py.toFixed(0) + ' มม.';
+  $('dH').textContent = (st.py + PT).toFixed(0) + ' มม.';
   $('dR').textContent = (st.px - XJ).toFixed(0) + ' มม.';
   $('dT').textContent = st.th.toFixed(0) + '°';
   $('dL').textContent = link.toFixed(0) + '°';
