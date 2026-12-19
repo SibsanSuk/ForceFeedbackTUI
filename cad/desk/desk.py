@@ -23,6 +23,11 @@ d4 adds a spring balance behind the rear plate for both base joints, see bal_lev
 bal_rail(): the motors no longer hold the weight of the arms all the time.
 d5 adds a 10 mm steel plate under the base, see ballast_plate(): the arms and the handle
 reach far out to the arm side, and the base alone was too light to stand against 10 N.
+d6 reshapes the shell and the base only (the mechanism is the same as d5): the cover stands
+5 mm off the chassis with 28 mm top corners and 10 mm chamfers at the back, the pedestal
+is a neck that lofts from a round foot to the tower, the lid has no screws on top (its posts
+take the screws from below), a skirt ring hides the steel plate, the clamp ears are gone, the
+e-stop sits in a cup, and the DC socket, the USB port and a power switch share one wall.
 """
 from __future__ import annotations
 
@@ -44,7 +49,7 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d5"
+VERSION = "d6"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
@@ -211,6 +216,7 @@ def chassis_front() -> Manifold:
     perimeter wall. Printed on its outer face."""
     s = chassis_outline(0, CH_SPLIT, bottom=1.2)
     s -= chassis_outline(FRONT_T, CH_SPLIT + 1, grow=-WALL)
+    s += _cover_shape(G0 - SKIN, 0, FRONT_T, r=COVER_R - COVER_T - SKIN, bottom=1.2)   # flange that fills the cover opening (d6)
     for jx, jy in JOINTS:
         s += cyl(15.0, FRONT_T - 0.1, 9.2, jx, jy)
     s += stop_blocks(0, FRONT_T - 0.1, S1 - 0.6) + (chassis_feet(0, CH_SPLIT) ^ chassis_outline(0, CH_SPLIT))
@@ -735,42 +741,46 @@ def m8(xy, z_head, z_end) -> Manifold:
 # ================================================================ tower shell and pedestal
 PED_Z = (HB + 0.6, CH_Y[0])                       # pedestal under the chassis (tower z)
 COVER_T = 2.4
-SKIN = 0.3                                        # clearance between the cover and the chassis
-
-
-SKIRT = 0.0                                       # cover sits on the pedestal plate (kept for the shape helper)
+SKIN = 0.3                                        # clearance between the cover and the chassis flange
+COVER_GROW = 5.0                                  # the cover stands off the chassis, so its corners can be round
+G0 = COVER_GROW + SKIN                            # chassis to the inside of the cover
+G1 = G0 + COVER_T                                 # chassis to the outside of the cover
+COVER_R = 28.0                                    # outer radius of the two top edges
+COVER_BEVEL = 10.0                                # chamfer round the back face
 COVER_TABS = [(-1, 85.0), (1, 85.0)]              # (side, depth): tabs inside the cover, M3 from below
 TAB = dict(w=20.0, t=6.0, reach=12.0)
 FOOT_AT = [(CH_X[0] + 40, 12.0), (CH_X[1] - 30, 12.0), (CH_X[0] + 40, 36.0), (CH_X[1] - 30, 36.0)]
 
 
-def _cover_shape(g, z0, z1, bevel=0.0) -> Manifold:
-    """Rounded at the top, square at the bottom where it sits on the pedestal."""
-    top = bbox(CH_X[0] - g, CH_X[1] + g, CH_Y[0] - SKIRT - 1, CH_Y[1] + g, z0, z1, r=CH_R + g, top=bevel)
-    low = bbox(CH_X[0] - g, CH_X[1] + g, CH_Y[0] - SKIRT - 1, CH_Y[0] + CH_R + g, z0, z1, r=1.0, top=bevel)
-    return (top + low) ^ box(CH_X[0] - g - 1, CH_X[1] + g + 1, CH_Y[0] - SKIRT, CH_Y[1] + g + 1, z0 - 1, z1 + 1)
+def _cover_shape(g, z0, z1, bevel=0.0, r=None, bottom=0.0) -> Manifold:
+    """Chassis outline grown by g. Rounded at the top, square at the bottom where it sits on
+    the pedestal (the rounded bottom of the helper box is cut away)."""
+    r = CH_R + g if r is None else r
+    m = bbox(CH_X[0] - g, CH_X[1] + g, CH_Y[0] - r - bevel - 2.0, CH_Y[1] + g, z0, z1, r=r, top=bevel, bottom=bottom)
+    return m ^ box(CH_X[0] - g - 1, CH_X[1] + g + 1, CH_Y[0], CH_Y[1] + g + 1, z0 - 1, z1 + 1)
 
 
 def _tab_xy(side):
     """Plane x of the tab screw."""
-    return (CH_X[1] + SKIN - TAB["reach"] / 2) if side > 0 else (CH_X[0] - SKIN + TAB["reach"] / 2)
+    return (CH_X[1] + G0 - TAB["reach"] / 2) if side > 0 else (CH_X[0] - G0 + TAB["reach"] / 2)
 
 
 def tower_cover() -> Manifold:
     """Shell over the chassis and both motors, open at the front plate and at the bottom.
-    Printed on its back. It slides down over the chassis onto the pedestal plate; two tabs
-    inside its bottom edge take M3 screws from under the pedestal plate."""
-    g0, g1 = SKIN, SKIN + COVER_T
-    s = _cover_shape(g1, 0, DEPTH, bevel=2.0) - _cover_shape(g0, -1, DEPTH - COVER_T)
-    for i, (mx, my) in enumerate(MOTORS):                      # vents beside the motors
-        f = F_LOW if i == 0 else F_UP
-        for k in range(5):
-            y = my - 16 + 8 * k
-            s -= box(CH_X[0] - g1 - 1, CH_X[0] - g0 + 1, y - 1.6, y + 1.6, f + 12, f + P.M775_L - 6)
+    Printed on its back (the chamfer round the back face prints without support). It slides
+    down over the chassis onto the pedestal; the flange of the front plate fills its opening.
+    Two tabs inside its bottom edge take M3 screws from under the pedestal plate."""
+    outer = _cover_shape(G1, 0, DEPTH, bevel=COVER_BEVEL, r=COVER_R)
+    s = outer - _cover_shape(G0, -1, DEPTH - COVER_T, bevel=COVER_BEVEL - 1.0, r=COVER_R - COVER_T)
+    y0, y1 = MOTORS[0][1] - 16.0, MOTORS[1][1] + 16.0                  # one strip of vents beside both motors
+    for k in range(int((y1 - y0) / 8.0) + 1):
+        y = y0 + 8.0 * k
+        s -= box(CH_X[0] - G1 - 1, CH_X[0] - G0 + 1, y - 1.6, y + 1.6, F_UP + 12, F_LOW + P.M775_L - 6)
     for side, d in COVER_TABS:
-        x0, x1 = sorted((CH_X[1] + g0 + 0.5, CH_X[1] + g0 - TAB["reach"]) if side > 0 else
-                        (CH_X[0] - g0 - 0.5, CH_X[0] - g0 + TAB["reach"]))
-        s += box(x0, x1, CH_Y[0], CH_Y[0] + TAB["t"], d - TAB["w"] / 2, DEPTH - COVER_T + 0.1)   # runs to the back wall: no ceiling in print
+        x0, x1 = sorted((CH_X[1] + G0 + 0.5, CH_X[1] + G0 - TAB["reach"]) if side > 0 else
+                        (CH_X[0] - G0 - 0.5, CH_X[0] - G0 + TAB["reach"]))
+        tab = box(x0, x1, CH_Y[0], CH_Y[0] + TAB["t"], d - TAB["w"] / 2, DEPTH - COVER_T + 0.1)   # runs to the back wall: no ceiling in print
+        s += tab ^ outer
         s -= hcyl(1.25, 2 * TAB["t"] - 2, "y", (_tab_xy(side), CH_Y[0], d))   # M3 tapped, 5 mm deep
     return s
 
@@ -792,29 +802,71 @@ def chassis_feet_cut(z0, z1) -> Manifold:
     return m
 
 
+NECK_R = 84.0                                     # round foot of the pedestal (the base arc is 86)
+NECK_IN = 12.0                                    # the foot is this far inside the tower outline
+NECK_BAND = 6.0                                   # upright part of the foot
+PED_BAND = 6.0                                    # upright part under the cover
+PED_WALL = 3.0
+
+
+def _ped_rect(d=0.0):
+    """Tower outline at the pedestal, moved inward by d: square at the front plate, chamfered
+    at the back like the cover. Tower frame, counter-clockwise."""
+    x0, x1 = CH_X[0] - G1 + d, CH_X[1] + G1 - d
+    y0, y1 = Y0 - DEPTH + d, Y0 - d
+    c = max(COVER_BEVEL - 0.586 * d, 0.5)
+    return [(x0 + c, y0), (x1 - c, y0), (x1, y0 + 1.03 * c), (x1, y1), (x0, y1), (x0, y0 + 1.03 * c)]
+
+
+def _prism(poly, z0, z1) -> Manifold:
+    return Manifold.hull_points([(x, y, z) for z in (z0, z1) for x, y in poly])
+
+
+def _ped_foot(d, z0, z1) -> Manifold:
+    """Foot outline: the tower outline moved inward, cut to a circle about the yaw axis."""
+    return _prism(_ped_rect(NECK_IN + d), z0, z1) ^ cyl(NECK_R - d, z0, z1)
+
+
+def _ped_outer(z0, z1) -> Manifold:
+    """Reveal step, upright foot, loft, upright band under the cover."""
+    za, zb = z0 + 2.0 + NECK_BAND, z1 - PED_BAND
+    loft = Manifold.hull(_ped_foot(0.0, za - 0.02, za) + _prism(_ped_rect(0.0), zb, z1))
+    return _ped_foot(3.0, z0, z0 + 2.01) + _ped_foot(0.0, z0 + 2.0, za) + loft
+
+
+def _ped_inner(z0, zt) -> Manifold:
+    """Cavity: an upright pocket over the foot only. The loft outside it stays solid (the
+    slicer fills it), because a thin wall leaning that far would need support. Narrow at the
+    reveal step."""
+    w = PED_WALL
+    low = Manifold.hull(_ped_foot(w + 4.0, z0 - 1.0, z0 + 0.02) + _ped_foot(w, z0 + 5.0, z0 + 5.02))
+    return low + _ped_foot(w, z0 + 5.0, zt)
+
+
 def pedestal() -> Manifold:
-    """Turns with the tower. A tray upside down with the same outline as the cover: the
-    chassis stands on its top plate (four M3 from below), the cover sits on its rim (two M3
-    from below into the cover tabs), and its hub sits on the yaw shaft (D-bore and set screw)
-    and on the inner race of the upper yaw bearing. Tower frame, printed top plate down."""
-    g1 = SKIN + COVER_T
-    x0, x1 = CH_X[0] - g1, CH_X[1] + g1
-    y0, y1 = Y0 - DEPTH, Y0
+    """Turns with the tower: a neck between the round foot on the base lid and the tower.
+    The chassis stands on its top plate (four M3 from below), the cover sits on its rim (two
+    M3 from below into the cover tabs), and its hub sits on the yaw shaft (D-bore and set
+    screw) and on the inner race of the upper yaw bearing. The bottom 2 mm is stepped in, so
+    a shadow line runs round the foot. Tower frame, printed top plate down: the neck narrows
+    as it rises on the bed and the loft is solid, so nothing overhangs."""
     z0, z1 = PED_Z
-    s = bbox(x0, x1, y0, y1, z0, z1, r=1.0, bottom=1.5)
-    s -= bbox(x0 + 3, x1 - 3, y0 + 3, y1 - 3, z0 - 1, z1 - 4, r=1.0)
-    s += ccyl(13.0, z0, z1, x=0, y=0)                                   # hub on the yaw shaft
-    s += box(-3, 3, y0 + 1, y1 - 1, z0 + 6, z1) + box(x0 + 1, x1 - 1, -3, 3, z0 + 6, z1)   # ribs
+    outer = _ped_outer(z0, z1)
+    s = outer - _ped_inner(z0, z1 - 4.0)
+    y0, y1 = Y0 - DEPTH, Y0
+    x0, x1 = CH_X[0] - G1, CH_X[1] + G1
+    ribs = box(-3, 3, y0 + 1, y1 - 1, z0 + 6, z1) + box(x0 + 1, x1 - 1, -3, 3, z0 + 6, z1)
     for x, d in FOOT_AT:
-        s += ccyl(5.0, z1 - 10, z1, x=x, y=Y0 - d)
+        ribs += ccyl(5.0, z1 - 10, z1, x=x, y=Y0 - d)
+    s += (ribs ^ outer) + ccyl(13.0, z0, z1, x=0, y=0)                  # ribs, screw bosses, hub on the yaw shaft
     cut = d_bore(z0 - 1, z1 + 1)
     cut += P.nut_slot(9.0, 90, -(z0 + 10), -z0).mirror([0, 0, 1])          # set screw, nut from below
     cut += pie(48, 60, 120, z1 - 6, z1 + 1, r_in=34)                    # wire pass from the chassis
-    cut += box(CH_X[0] + 9, CH_X[0] + 31, Y0 - 43, Y0 - 29, z1 - 6, z1 + 1)
-    for side, d in COVER_TABS:
-        cut += cyl(1.7, z1 - 6, z1 + 1, _tab_xy(side), Y0 - d)
+    cut += box(CH_X[0] + 9, CH_X[0] + 31, Y0 - 43, Y0 - 29, z0 - 1, z1 + 1)       # second wire pass, down through the solid loft
+    for side, d in COVER_TABS:                                         # screwdriver comes up through the neck
+        cut += cyl(1.7, z1 - 6, z1 + 1, _tab_xy(side), Y0 - d) + cyl(3.1, z0 - 1, z1 - 4.0, _tab_xy(side), Y0 - d)
     for x, d in FOOT_AT:
-        cut += cyl(1.7, z1 - 12, z1 + 1, x, Y0 - d) + cyl(3.1, z1 - 12, z1 - 4.5, x, Y0 - d)
+        cut += cyl(1.7, z1 - 12, z1 + 1, x, Y0 - d) + cyl(3.1, z0 - 1, z1 - 4.5, x, Y0 - d)
     s -= cut
     s += ccyl(5.5, HB + 0.0, z0 + 0.1, x=0, y=0) - cyl(4.2, HB - 1, z0 + 1)   # shoulder on the inner race
     return s
@@ -839,61 +891,91 @@ def base_outline(z0, z1, grow=0.0, top=0.0, bottom=0.0) -> Manifold:
     return m
 
 
-BTS_AT = ((-62.0, -35.0), (62.0, -35.0), (-62.0, -95.0))
-ESP_AT = (62.0, -95.0)
-ESTOP_AT = (85.0, -118.0)
-CLAMP_EARS = ((-80.0, BASE_Y[0]), (80.0, BASE_Y[0]))
+BTS_AT = ((-62.0, -35.0), (62.0, -35.0), (62.0, -95.0))
+ESP_AT = (-62.0, -95.0)                # USB toward the port wall (-x)
+ESTOP_AT = (74.0, -110.0)
+ESTOP_SINK = 14.0                      # the collar of the e-stop sits this far below the lid top
+LID_POSTS = [(-96.0, -136.0), (96.0, -136.0), (-50.0, 50.0), (50.0, 50.0)]   # posts under the lid, M3 from below
+POST_R = 5.0
+SWITCH = dict(y=-124.0, z=45.0, w=13.2, h=19.4)   # KCD1 rocker switch, 13 x 19 mm cut-out, on the port wall
+BASE_BEVEL = 3.0                       # chamfer under the tray; the skirt ring hooks under it
+LID_BEVEL = 4.0
+
+# ---- ballast plate (d5), skirt and pad (d6)
+PLATE_T = 10.0                         # mild steel, laser cut; two 5 mm plates stacked also work
+PLATE_SCREW_IN = 12.0                  # tapped depth in the lid posts (M3)
+STEEL = 7.85e-3                        # g / mm3
+SKIRT_T = 2.4                          # printed ring round the plate
+PLATE_IN = SKIRT_T + 0.4               # plate edge inside the base outline
+PAD_T, PAD_IN = 2.0, 5.5               # rubber sheet glued under the plate, and its edge inside the base outline
 
 
 def base_tray() -> Manifold:
-    """Floor and walls of the base, with the lower yaw bearing, the yaw motor cup, the board
-    nests and two clamp ears. Printed on its floor."""
+    """Floor and walls of the base, with the lower yaw bearing, the yaw motor cup and the
+    board nests. One wall carries the DC socket, the USB opening and the power switch. The
+    lid posts stand in four cups on the floor; the screws come up through the floor.
+    Printed on its floor."""
     zt = HB - LID_T
-    s = base_outline(0, zt, bottom=1.5)
-    s -= base_outline(FLOOR, zt + 1, grow=-2.4)
+    outline = base_outline(0, zt, bottom=BASE_BEVEL)
+    s = outline - base_outline(FLOOR, zt + 1, grow=-2.4, bottom=1.5)
     s += ccyl(15.0, FLOOR - 0.1, 14.0, top=0.8)                          # lower yaw bearing boss
     mx, my = 0.0, -C_Y
     s += cyl(25.5, FLOOR - 0.1, F_YAW, mx, my)                          # motor stand
     for cx, cy in BTS_AT:
         s += P._nest(cx, cy, P.BTS_PCB)
     s += P._nest(*ESP_AT, (P.ESP_PCB[1], P.ESP_PCB[0]))
-    for ex, ey in CLAMP_EARS:                                          # ears for a desk clamp
-        s += bbox(ex - 22, ex + 22, ey - 22, ey + 6, 0, 12, r=8, top=1.5)
+    for x, y in LID_POSTS:                                             # cups that locate the lid posts
+        s += (ccyl(POST_R + 2.2, FLOOR - 0.1, FLOOR + 5.0, top=1.0, x=x, y=y) ^ outline) - cyl(POST_R + 0.25, FLOOR, FLOOR + 6, x, y)
     cut = bearing_pocket(FLOOR + 3.0, 14.1) + cyl(4.6, -1, FLOOR + 3.5)
     cut += cyl(P.M775_D / 2 + 0.6, FLOOR + 6, F_YAW + 1, mx, my)        # motor body (from above)
     cut += cyl(9.5, -1, FLOOR + 6.1, mx, my)                           # terminals
     for k in range(4):
         cut += pie(27, 20 + 90 * k, 60 + 90 * k, FLOOR + 10, F_YAW - 8, r_in=20).translate([mx, my, 0])
-    cut += hcyl(P.DC_HOLE_D / 2, 10, "x", (-BASE_X, -60.0, 40.0))       # DC socket, -x wall
-    cut += box(BASE_X - 4, BASE_X + 2, ESP_AT[1] - 6.5, ESP_AT[1] + 6.5, P.BOARD_Z - 3, P.BOARD_Z + 6)    # USB
-    s -= cut
-    for x, y in LID_SCREWS:                                            # screw posts for the lid
-        post = ccyl(4.5, FLOOR - 0.1, zt, x=x, y=y) - cyl(1.25, zt - 12, zt + 1, x, y)
-        s += post
-    for x, y in LID_SCREWS:                                            # M3 from the steel plate below
-        s -= cyl(1.25, -1, PLATE_SCREW_IN, x, y)
-    return s
-
-
-LID_SCREWS = [(-98.0, -138.0), (98.0, -138.0), (-55.0, 55.0), (55.0, 55.0)]
-
-# ---- ballast plate (d5)
-PLATE_T = 10.0                         # mild steel, laser cut; two 5 mm plates stacked also work
-PLATE_SCREW_IN = 10.0                  # tapped depth in the tray floor and post (M3)
-STEEL = 7.85e-3                        # g / mm3
+    # port wall (-x): power switch, USB, DC socket, in a panel recessed 0.8 mm
+    cut += box(-BASE_X - 1, -BASE_X + 0.8, -133.0, -46.0, 22.0, 58.0)
+    cut += hcyl(P.DC_HOLE_D / 2, 10, "x", (-BASE_X, -60.0, 40.0))
+    cut += box(-BASE_X - 2, -BASE_X + 4, ESP_AT[1] - 6.5, ESP_AT[1] + 6.5, P.BOARD_Z - 3, P.BOARD_Z + 6)
+    cut += box(-BASE_X - 2, -BASE_X + 4, SWITCH["y"] - SWITCH["w"] / 2, SWITCH["y"] + SWITCH["w"] / 2,
+               SWITCH["z"] - SWITCH["h"] / 2, SWITCH["z"] + SWITCH["h"] / 2)
+    for k in range(-2, 3):                                             # vents in the +x wall beside the third driver
+        y = BTS_AT[2][1] + 8.0 * k
+        cut += box(BASE_X - 4, BASE_X + 2, y - 1.5, y + 1.5, 38.0, 70.0)
+    for x, y in LID_POSTS:
+        cut += cyl(1.7, -1, FLOOR + 1, x, y)                           # M3 from the steel plate into the lid post
+    return s - cut
 
 
 def ballast_plate() -> Manifold:
-    """Steel plate with the outline of the base, under the tray floor. Four M3 countersunk
-    screws (M3 x 20) go up through it into the bottom of the lid posts. Holes under the yaw
-    bearing bolt and under the yaw motor terminals keep both reachable from below."""
-    s = base_outline(-PLATE_T, 0, grow=-0.5)
+    """Steel plate under the tray floor, inside the skirt ring. Four M3 countersunk screws
+    (M3 x 25) go up through it and the tray floor into the lid posts: they hold the plate,
+    the tray and the lid together. Holes under the yaw bearing bolt and the yaw motor
+    terminals keep both reachable from below."""
+    s = base_outline(-PLATE_T, 0, grow=-PLATE_IN)
     s -= cyl(6.0, -PLATE_T - 1, 1)                                     # yaw bearing bolt
     s -= cyl(10.5, -PLATE_T - 1, 1, 0.0, -C_Y)                         # yaw motor terminals
-    for x, y in LID_SCREWS:
+    for x, y in LID_POSTS:
         s -= cyl(1.7, -PLATE_T - 1, 1, x, y)
         s -= Manifold.cylinder(1.6, 3.3, 1.7, 48).translate([x, y, -PLATE_T - 0.01])   # 90 deg countersink
     return s
+
+
+def base_skirt() -> Manifold:
+    """Printed ring round the steel plate, flush with the tray wall. A wedge on its top edge
+    sits under the chamfer of the tray and a lip on its bottom edge sits under the plate, so
+    the ring is held when the plate is screwed on. Printed lip down."""
+    zb = -PLATE_T - 1.0
+    s = base_outline(zb, 0) - base_outline(zb - 1, 1, grow=-SKIRT_T)
+    s += base_outline(0, BASE_BEVEL - 0.8) - base_outline(-0.25, BASE_BEVEL + 5, bottom=BASE_BEVEL)   # wedge
+    s += base_outline(zb, zb + 1.0, grow=-SKIRT_T + 0.01) - base_outline(zb - 1, zb + 2, grow=-SKIRT_T - 3.0)   # lip
+    return s
+
+
+def base_pad() -> Manifold:
+    """Rubber sheet glued under the plate (not printed): the unit stands on it."""
+    s = base_outline(-PLATE_T - PAD_T, -PLATE_T, grow=-PAD_IN)
+    for x, y in LID_POSTS:
+        s -= cyl(4.5, -PLATE_T - PAD_T - 1, 1, x, y)
+    return s - cyl(7.0, -PLATE_T - PAD_T - 1, 1) - cyl(11.5, -PLATE_T - PAD_T - 1, 1, 0.0, -C_Y)
 
 
 def ballast_plate_svg(fn: Path):
@@ -911,29 +993,51 @@ def ballast_plate_svg(fn: Path):
     out.append(f'<path d="{d}" fill="none" stroke="#000" stroke-width="0.2"/>')
     out.append(f'<text x="5" y="{h - 18:.1f}" font-size="5" font-family="sans-serif">desk {VERSION} ballast plate, '
                f'mild steel {PLATE_T:.0f} mm, 1:1, mm. 4 holes 3.4 mm countersunk 90 deg on the bottom face '
-               f'(M3 x 20 flat head).</text>')
+               f'(M3 x 25 flat head).</text>')
     out.append(f'<text x="5" y="{h - 10:.1f}" font-size="5" font-family="sans-serif">size {np.ptp(pts[:, 0]):.1f} x '
-               f'{np.ptp(pts[:, 1]):.1f} mm, mass {ballast_plate().volume() * STEEL / 1000:.2f} kg. Print at 100 % and '
-               f'check the 50 mm bar.</text>')
+               f'{np.ptp(pts[:, 1]):.1f} mm, mass {ballast_plate().volume() * STEEL / 1000:.2f} kg. The bar below is '
+               f'50 mm.</text>')
     out.append(f'<line x1="5" y1="{h - 4:.1f}" x2="55" y2="{h - 4:.1f}" stroke="#000" stroke-width="0.5"/>')
     out.append("</svg>")
     fn.write_text("\n".join(out))
 
 
+CUP_R = 25.0                           # e-stop cup outer radius (inside 22.5 for the 40 mm collar)
+
+
+def estop_cup() -> Manifold:
+    """Cup that drops into the lid and carries the e-stop 14 mm below the lid top, so only
+    the button stands out. A flange with a chamfer under it sits in a countersink in the
+    lid; a key stops it turning. Printed floor down."""
+    x, y = ESTOP_AT
+    zf = HB - ESTOP_SINK
+    s = cyl(CUP_R, zf - 3.0, HB - 2.0, x, y)
+    s += Manifold.cylinder(2.0, CUP_R, CUP_R + 2.0, 96).translate([x, y, HB - 2.0])     # flange, 45 deg under
+    s += box(x - 3.0, x + 3.0, y + CUP_R - 1.0, y + CUP_R + 2.0, zf - 3.0, HB - 2.0)     # key
+    s -= cyl(CUP_R - 2.5, zf, HB + 1, x, y) + cyl(P.ESTOP_HOLE_D / 2, zf - 4, zf + 1, x, y)
+    return s
+
+
 def base_lid() -> Manifold:
-    """Top of the base: upper yaw bearing, the yaw motor plate, the e-stop and a wire slot.
-    Printed upside down (top face on the bed)."""
+    """Top of the base: upper yaw bearing, the yaw stops, the opening for the e-stop cup and
+    a wire slot. No screws on top: four posts reach down to the tray floor and take M3
+    screws from below. Printed upside down (top face on the bed)."""
     zt = HB - LID_T
-    s = base_outline(zt, HB, top=1.5)
+    s = base_outline(zt, HB, top=LID_BEVEL)
     s += ccyl(15.0, zt - 6.0, zt + 0.1, bottom=0.8)                     # upper yaw bearing boss
     s += stop_blocks_yaw()
-    mx, my = 0.0, -C_Y
+    for x, y in LID_POSTS:
+        s += cyl(POST_R, FLOOR + 0.3, zt + 0.1, x, y)
+        s += Manifold.cylinder(8.0, POST_R, POST_R + 2.0, 48).translate([x, y, zt - 7.95])   # wider where it meets the lid
     cut = bearing_pocket(zt - 6.1, zt + 1.0) + cyl(6.5, zt, HB + 1)
     cut += pie(48, 60, 120, zt - 1, HB + 1, r_in=34)                    # wire slot (tower turns +-40)
-    cut += cyl(P.ESTOP_HOLE_D / 2, zt - 1, HB + 1, *ESTOP_AT)            # e-stop, on top
-    for x, y in LID_SCREWS:
-        cut += cyl(1.7, zt - 1, HB + 1, x, y) + cyl(3.1, HB - 2.2, HB + 1, x, y)
-    for cx, cy in BTS_AT:                                               # vents over the drivers
+    ex, ey = ESTOP_AT
+    cut += cyl(CUP_R + 0.2, zt - 1, HB + 1, ex, ey)                     # e-stop cup
+    cut += Manifold.cylinder(2.3, CUP_R + 0.2, CUP_R + 2.5, 96).translate([ex, ey, HB - 2.2])
+    cut += box(ex - 3.2, ex + 3.2, ey + CUP_R - 1.0, ey + CUP_R + 2.2, zt - 1, HB - 2.0)   # key way
+    for x, y in LID_POSTS:
+        cut += cyl(1.25, FLOOR - 1, FLOOR + 0.3 + PLATE_SCREW_IN, x, y)   # M3 tapped from below
+    for cx, cy in BTS_AT[:2]:                                           # vents over the two drivers behind the tower
         for k in range(-2, 3):
             cut += box(cx + 8 * k - 1.5, cx + 8 * k + 1.5, cy - 18, cy + 18, zt - 1, HB + 1)
     return s - cut
@@ -1315,9 +1419,10 @@ def tower_items(phi):
 
 
 def base_items(theta, lid=True):
-    it = [("base_tray", "shell", base_tray())]
+    it = [("base_tray", "shell", base_tray()), ("base_skirt", "shell", base_skirt()), ("base_pad", "cable", base_pad())]
     if lid:
         it.append(("base_lid", "shell", base_lid()))
+        it.append(("estop_cup", "shell2", estop_cup()))
     it.append(("yaw_sector", "print", yaw_sector().rotate([0, 0, theta])))
     it.append(("yaw_stop_screw", "steel", yaw_stop_screw(theta)))
     it.append(("yaw_shaft", "steel", yaw_shaft(theta)))
@@ -1333,8 +1438,9 @@ def base_items(theta, lid=True):
     w, d = P.ESP_PCB[1], P.ESP_PCB[0]                  # board, and the module 3 mm in from the edges
     esp = P.board(w, d, P.PCB_T, P.BOARD_Z) + P.board(w - 6, d - 6, 3.0, P.BOARD_Z + P.PCB_T)
     it.append(("esp32", "pcb2", esp.translate([*ESP_AT, 0])))
-    it.append(("e_stop", "estop", cyl(20, HB, HB + 14, *ESTOP_AT) + cyl(14, HB + 14, HB + 32, *ESTOP_AT) +
-               cyl(11, HB - LID_T - 40, HB, *ESTOP_AT)))
+    zf = HB - ESTOP_SINK                               # collar inside the cup, button above the lid
+    it.append(("e_stop", "estop", cyl(20, zf, HB, *ESTOP_AT) + cyl(14, HB, HB + 18, *ESTOP_AT) +
+               cyl(11, zf - 46, zf, *ESTOP_AT)))
     return it
 
 
@@ -1385,6 +1491,8 @@ PRINTED = {
     "bal_ear_lower": (lambda: bal_ear(0), 1, [180, 0, 0]),
     "bal_ear_upper": (lambda: bal_ear(1), 1, [180, 0, 0]),
     "base_tray": (base_tray, 1, None),
+    "base_skirt": (base_skirt, 1, None),                               # lip down
+    "estop_cup": (estop_cup, 1, None),
     "base_lid": (base_lid, 1, [180, 0, 0]),
     "yaw_sector": (yaw_sector, 1, [180, 0, 0]),
 }
@@ -1400,7 +1508,7 @@ def to_trimesh(m) -> trimesh.Trimesh:
 KT, MOTOR_FRICTION, CAPSTAN_EFF = 0.030, 0.0135, 0.90     # RS-775 24 V, see DESIGN.md
 STALL = 0.72
 G = 9.81
-DESK = box(-500, 500, -500, 700, -PLATE_T - 10, -PLATE_T)    # desk top under the steel plate
+DESK = box(-500, 500, -500, 700, -PLATE_T - PAD_T - 10, -PLATE_T - PAD_T)    # desk top under the rubber pad
 NOT_SOLID = ("cable",)
 
 
@@ -1433,7 +1541,7 @@ def sweep(n=7, yaws=(YAW[0], 0.0, YAW[1])) -> dict:
                 worst={k: dict(mm3=v[0], handle_plane_mm=v[1], yaw_deg=v[2]) for k, v in worst.items()})
 
 
-PLANE_DESK = box(-500, 500, -PLATE_T - 10, -PLATE_T, -500, 500)   # the desk top in the plane frame (plane y = height)
+PLANE_DESK = box(-500, 500, -PLATE_T - PAD_T - 10, -PLATE_T - PAD_T, -500, 500)   # the desk top in the plane frame (plane y = height)
 
 
 def gimbal_sweep(n=3, angles_a=(-110.0, -55.0, 0.0, 55.0, 110.0), angles_b=(-70.0, -35.0, 0.0, 35.0, 70.0)) -> dict:
@@ -1520,6 +1628,8 @@ def _mass(name, m) -> float:
         return v * 7.85e-3
     if name.startswith("motor"):
         return 350.0
+    if name.startswith("base_pad"):
+        return v * 1.2e-3
     if name.startswith(("bts7960", "esp32", "e_stop", "cable", "encoder")):
         return v * 1.5e-3 * 0.3
     return v * 1.24e-3 * 0.6                              # printed parts, walls plus 25 % infill
@@ -1650,7 +1760,7 @@ def tipping() -> dict:
         c += mm * to_trimesh(m).center_mass
     c /= M
     W = M / 1000 * G
-    foot = np.asarray(to_trimesh(base_outline(0, 1)).vertices)[:, :2]
+    foot = np.asarray(to_trimesh(base_outline(0, 1, grow=-PAD_IN)).vertices)[:, :2]      # it stands on the rubber pad
     from scipy.spatial import ConvexHull  # noqa: E402
     hull = foot[ConvexHull(foot).vertices]
 
@@ -1671,7 +1781,7 @@ def tipping() -> dict:
                           [math.sin(math.radians(th)), math.cos(math.radians(th))]])
             for xy in workspace_grid(5):
                 Hh = R @ np.array([xy[0], Y0 - hand_depth])
-                z = xy[1] + PLATE_T
+                z = xy[1] + PLATE_T + PAD_T
                 cg = R @ cg0
                 for case, fd, fh in (("10 N down", F_TARGET, 0.0), ("10 N outward", 0.0, F_TARGET)):
                     u = Hh / np.linalg.norm(Hh)
