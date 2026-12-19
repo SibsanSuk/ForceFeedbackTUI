@@ -93,5 +93,7 @@ def main():
         shot(man, "encoder", False, [(e[0][0] + e[1][0]) / 2, e[0][1], (e[0][2] + e[1][2]) / 2], (0.75, -0.7, 0.8), 0.34,
              "desk_encoder")
         shot(man, "encoder_yaw", False, e[2], (-0.5, -1.0, 0.75), 0.36, "desk_encoder_yaw")
+    if "clamp_world_mm" in man:                          # d13: the clamp of the proximal hub on the arm shaft
+        shot(man, "assembly", True, man["clamp_world_mm"], (-1.0, -0.2, 0.55), 0.15, "desk_clamp")
 
 main()

@@ -80,7 +80,7 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d12"
+VERSION = "d13"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
@@ -160,6 +160,51 @@ def d_bore(z0, z1, x=0.0, y=0.0) -> Manifold:
 
 def bearing_pocket(z0, z1, x=0.0, y=0.0) -> Manifold:
     return cyl(BRG / 2, z0, z1, x, y)
+
+
+# d13: how every axis is held. Two 608 per axis. Each outer ring sits against a shoulder that
+# is only a 1 mm ring (the bore behind it is SEAT_R), so the printed part never touches an
+# inner race. The two shoulders are between the bearings, and the inner races are pushed
+# toward each other from outside: by the nut on the M8 pins, by the two hubs on the arm
+# shafts, by the pedestal and a collar on the yaw shaft. That takes out the play of both
+# bearings, and it can be set again after the parts have settled.
+SEAT_R = 9.75                                 # 608: the outer ring face starts near r 9.6, the inner ring ends at r 6.05
+HUB_R, ELB_R, PIN_R, END_R = 15.0, 17.0, 14.0, 17.0
+ARM_BRG = (0.0, REAR[1] - P.BRG_W)            # arm shaft bearings: depth of the front face of each
+YAW_BRG = (10.0, HB - P.BRG_W)                # yaw bearings: height of the bottom face of each
+COLLAR = dict(od=16.0, w=8.0)                 # 8 mm shaft collar with a set screw (VERIFY on the part bought)
+PED_SCREW_Z = (10.0, 22.0)                    # heights of the pedestal set screws above its bottom face
+CLAMP_X, CLAMP_Y = -8.5, 7.5                  # proximal hub clamp: bolt line and where the head sits
+CLAMP_RING = 7.6                              # outer radius of the thin ring round the shaft (wall 3.5 mm)
+CLAMP_WIN = (62.0, 120.0)                     # window on each side that leaves only that ring: the jaw bends there
+FIT_BRG = (22.05, 22.15, 22.25)               # fit gauge: pocket diameters, one to three notches
+FIT_BORE = (8.1, 8.2, 8.3)                    # fit gauge: D-bore diameters
+
+
+def prox_clamp_cut(z0, z1) -> Manifold:
+    """Slit from the D-bore out through the back of the proximal hub and two M3 across it,
+    each with a nut slot open to the nearer face (link frame, axis at the origin)."""
+    c = box(-HUB_R - 1.0, -3.0, -0.6, 0.6, z0 - 1, z1 + 1)
+    a0, a1 = (math.radians(a) for a in CLAMP_WIN)
+    am = (a0 + a1) / 2
+    for sgn in (1, -1):                           # without the windows the jaws are 11 mm thick and two M3 cannot close them
+        fan = [(0.0, 0.0)] + [(30 * math.cos(a), sgn * 30 * math.sin(a)) for a in (a0, am, a1)]
+        c += Manifold.hull_points([(x, y, z) for z in (z0 - 1, z1 + 1) for x, y in fan]) - cyl(CLAMP_RING, z0 - 2, z1 + 2)
+    for zc, lo, hi in ((z0 + 4.5, z0 - 1, z0 + 4.5 + 3.3), (z1 - 4.5, z1 - 4.5 - 3.3, z1 + 1)):
+        c += hcyl(1.7, 40.0, "y", (CLAMP_X, 0.0, zc))
+        c += hcyl(3.1, 12.0, "y", (CLAMP_X, CLAMP_Y + 6.0, zc))                      # head
+        c += box(CLAMP_X - 2.9, CLAMP_X + 2.9, -CLAMP_Y - 1.7, -CLAMP_Y + 1.0, lo, hi)   # nut
+    return c
+
+
+def prox_clamp_bolts(z0, z1) -> Manifold:
+    """M3 x 20 socket head screws and nuts of the hub clamp (link frame)."""
+    m = Manifold()
+    for zc in (z0 + 4.5, z1 - 4.5):
+        m += hcyl(2.75, 3.0, "y", (CLAMP_X, CLAMP_Y + 1.5, zc)) + hcyl(1.5, 20.0, "y", (CLAMP_X, CLAMP_Y - 10.0, zc))
+        m += box(CLAMP_X - 2.75, CLAMP_X + 2.75, -CLAMP_Y - 1.5, -CLAMP_Y + 0.9, zc - 2.75, zc + 2.75) - \
+            hcyl(1.5, 6.0, "y", (CLAMP_X, -CLAMP_Y, zc))
+    return m
 
 
 def set_screw(z, r, angle=0.0, x=0.0, y=0.0) -> Manifold:
@@ -337,7 +382,7 @@ def chassis_front() -> Manifold:
         s += cyl(5.0, FRONT_T - 0.1, CH_SPLIT, x, y) ^ chassis_outline(0, CH_SPLIT)
     cut = Manifold()
     for jx, jy in JOINTS:
-        cut += bearing_pocket(2.0, 9.3, jx, jy) + cyl(6.5, -1, 3, jx, jy)
+        cut += bearing_pocket(-1, ARM_BRG[0] + P.BRG_W, jx, jy) + cyl(SEAT_R, ARM_BRG[0] + P.BRG_W - 0.1, 9.3, jx, jy)   # d13: in from the front
     for x, y in CH_SCREWS:
         cut += cyl(1.25, 10, CH_SPLIT + 1, x, y)                     # M3, tapped
     for k, (x, y) in enumerate(CH_SCREWS[:4]):
@@ -367,7 +412,7 @@ def chassis_rear() -> Manifold:
         s += cyl(1.5, CH_SPLIT - 2.6, CH_SPLIT + 0.1, x + (4 if x < XJ else -4), y)
     cut = Manifold()
     for jx, jy in JOINTS:
-        cut += bearing_pocket(38.5, REAR[1] - 2.0, jx, jy) + cyl(6.5, 45, REAR[1] + 1, jx, jy)
+        cut += bearing_pocket(ARM_BRG[1], REAR[1] + 1, jx, jy) + cyl(SEAT_R, 38.5, ARM_BRG[1] + 0.1, jx, jy)   # d13: in from the back
     mx, my = MOTORS[0]
     cut += cyl(P.M775_D / 2 + 0.6, F_LOW, REAR[1] + 1, mx, my)         # lower motor body
     mx, my = MOTORS[1]
@@ -461,7 +506,7 @@ def sector(i) -> Manifold:
     hub = (S1, 26.0 - 0.6) if i == 0 else (S2, 38.3)       # both printed on the plate's front face
     s += ccyl(11.0, *hub, top=0.8, bottom=0.8)
     cut = d_bore(hub[0] - 1, hub[1] + 1)
-    cut += P.nut_slot(7.5, 90, (hub[0] + hub[1]) / 2, hub[1] + 30)       # M3 set screw on the flat
+    cut += P.nut_slot(7.5, 0, (hub[0] + hub[1]) / 2, hub[1] + 30)        # M3 set screw; d13: on the flat (it was 90 deg off)
     for ax, ay in anchors:
         cut += cyl(1.25, z0 - 1, post_top + 1, ax, ay)
     sx, sy = polar(STOP_R, _stop_angle(i))
@@ -661,7 +706,6 @@ def cable_on_drum(i) -> Manifold:
 
 
 # ================================================================ arms (plane frame)
-HUB_R, ELB_R, PIN_R, END_R = 15.0, 17.0, 14.0, 17.0
 
 
 def _bar(p0, r0, p1, r1, z0, z1, bevel=1.5) -> Manifold:
@@ -671,7 +715,7 @@ def _bar(p0, r0, p1, r1, z0, z1, bevel=1.5) -> Manifold:
 
 
 def _bearings_cut(z0, z1, x, y) -> Manifold:
-    return bearing_pocket(z0 - 1, z0 + P.BRG_W, x, y) + bearing_pocket(z1 - P.BRG_W, z1 + 1, x, y) + cyl(4.6, z0 - 1, z1 + 1, x, y)
+    return bearing_pocket(z0 - 1, z0 + P.BRG_W, x, y) + bearing_pocket(z1 - P.BRG_W, z1 + 1, x, y) + cyl(SEAT_R, z0 - 1, z1 + 1, x, y)
 
 
 def proximal(i, phi) -> Manifold:
@@ -680,9 +724,9 @@ def proximal(i, phi) -> Manifold:
     z0, z1 = LAY_A
     ex, ey = jx + L1 * math.cos(math.radians(phi)), jy + L1 * math.sin(math.radians(phi))
     s = _bar((jx, jy), HUB_R, (ex, ey), ELB_R, z0, z1)
-    s += ccyl(5.5, z1 - 0.1, -1.0, x=jx, y=jy)                         # shoulder on the inner race
-    cut = (d_bore(z0 - 1, 0) + hcyl(1.25, 30, "x", (10, 0, (z0 + z1) / 2))).rotate([0, 0, phi]).translate([jx, jy, 0])
-    cut += _bearings_cut(z0, z1, ex, ey)          # D flat and M3 set screw (tapped) point along the link
+    s += ccyl(5.5, z1 - 0.1, ARM_BRG[0], x=jx, y=jy)                   # shoulder, d13: it reaches the inner race of the front bearing
+    cut = (d_bore(z0 - 1, ARM_BRG[0] + 0.1) + prox_clamp_cut(z0, z1)).rotate([0, 0, phi]).translate([jx, jy, 0])
+    cut += _bearings_cut(z0, z1, ex, ey)          # D flat along the link; d13: the hub is a clamp, the old set screw could not be reached
     return s - cut
 
 
@@ -725,7 +769,7 @@ def distal_up(B, P_, psi) -> Manifold:
 A_FACE = LAY_B[1] + 4.0             # back face of the distal_low disc (plane depth)
 DISC_R = 26.0
 HUB_L, HUB_RG = 16.0, 16.0          # joint hub length and radius
-NUT_GAP, NUT_H, TIP_OVER = 0.5, 6.5, 3.2
+NUT_GAP, NUT_H, TIP_OVER = 0.0, 6.5, 3.7     # d13: the nut sits on the inner race (it stood 0.5 mm off); the bolt tip stays where it was
 CAP_L = 19.2                        # cap from the hub face to its outer face
 GA_H0 = A_FACE + 1.0                # A hub, w = plane depth
 GB_H0, GC_H0 = 48.5, 32.0           # B hub (in the A yoke plate) along G y, C hub along G -x
@@ -755,7 +799,7 @@ def hub(h0) -> Manifold:
 
 def hub_cut(h0) -> Manifold:
     c = bearing_pocket(h0 - 1, h0 + P.BRG_W) + bearing_pocket(h0 + HUB_L - P.BRG_W, h0 + HUB_L + 1)
-    c += cyl(4.6, h0 - 1, h0 + HUB_L + 1)
+    c += cyl(SEAT_R, h0 - 1, h0 + HUB_L + 1)                # d13: the land is a 1 mm ring under the outer rings
     for a in (0.0, 180.0):
         c += cyl(0.8, h0 + HUB_L - 8, h0 + HUB_L + 1, *polar(13.6, a))                # M2, tapped
     return c
@@ -935,8 +979,25 @@ def elbow_spacer(xy) -> Manifold:
     return ccyl(10.0, LAY_C[1], LAY_B[1], top=0.6, bottom=0.6, x=xy[0], y=xy[1]) - cyl(4.2, LAY_C[1] - 1, LAY_B[1] + 1, *xy)
 
 
-def pin_washer(xy, z) -> Manifold:
-    return cyl(5.5, z - 1.0, z, *xy) - cyl(4.2, z - 2, z + 1, *xy)
+def pin_washer(xy, z, t=1.0) -> Manifold:
+    """Printed washer on an inner race, below z. t = 0.8 (four layers) under the elbow nuts and
+    under the head of the handle bolt, where d12 left a 0.8 mm gap."""
+    return cyl(5.5, z - t, z, *xy) - cyl(4.2, z - t - 1, z + 1, *xy)
+
+
+def fit_gauge() -> Manifold:
+    """Print this first: three 608 pockets and three D-bores, marked by one to three notches.
+    The pocket that holds the bearing by a light push and the bore the shaft slides into
+    without play give P.BRG_POCKET and the bore of d_bore for this printer."""
+    s = box(0.0, 84.0, 0.0, 44.0, 0.0, 9.0)
+    for k in range(3):
+        x = 15.0 + 27.0 * k
+        s -= cyl(FIT_BRG[k] / 2, 9.0 - P.BRG_W, 10.0, x, 15.0) + cyl(SEAT_R, -1, 10.0, x, 15.0)
+        r = FIT_BORE[k] / 2
+        s -= cyl(r, -1, 10.0, x, 36.0) - box(x + 3.5, x + 6, 30.0, 42.0, -2, 11.0)
+        for j in range(k + 1):
+            s -= cyl(1.0, -1, 10.0, x - 3.0 * k / 2 + 3.0 * j, 0.0)
+    return s
 
 
 def bearing(xy, z0) -> Manifold:
@@ -1077,12 +1138,15 @@ def pedestal() -> Manifold:
     s = outer - _ped_inner(z0, z1 - 4.0)
     y0, y1 = Y0 - DEPTH, Y0
     x0, x1 = CH_X[0] - G1, CH_X[1] + G1
-    ribs = box(-3, 3, y0 + 1, y1 - 1, z0 + 6, z1) + box(x0 + 1, x1 - 1, -3, 3, z0 + 6, z1)
+    ribs = box(-5.5, 5.5, y0 + 1, y1 - 1, z0 + 6, z1) + box(x0 + 1, x1 - 1, -5.5, 5.5, z0 + 6, z1)   # d13: wide enough for the screw channels
     for x, d in FOOT_AT:
         ribs += ccyl(5.0, z1 - 10, z1, x=x, y=Y0 - d)
     s += (ribs ^ outer) + ccyl(13.0, z0, z1, x=0, y=0)                  # ribs, screw bosses, hub on the yaw shaft
     cut = d_bore(z0 - 1, z1 + 1)
-    cut += P.nut_slot(9.0, 90, -(z0 + 10), -z0).mirror([0, 0, 1])          # set screw, nut from below
+    for dz in PED_SCREW_Z:                        # d13: four M3 in captive nuts, two on the flat and two at 90 deg, at two heights
+        for ang, reach in ((0.0, 60.0), (-90.0, 150.0)):
+            cut += P.nut_slot(9.0, ang, -(z0 + dz), -z0).mirror([0, 0, 1])
+            cut += hcyl(3.0, reach, "x", (13.0 + reach / 2, 0, z0 + dz)).rotate([0, 0, ang])   # the key comes in through the rib
     cut = cut.rotate([0, 0, -MOUNT])                                       # the D flat stays where the yaw sector has it
     cut += pie(48, 60, 120, z1 - 6, z1 + 1, r_in=34)                    # wire pass from the chassis
     cut += box(CH_X[0] + 9, CH_X[0] + 31, Y0 - 43, Y0 - 29, z0 - 1, z1 + 1)       # second wire pass, down through the solid loft
@@ -1168,7 +1232,7 @@ def base_tray() -> Manifold:
     zt = HB - LID_T
     outline = base_outline(0, zt, bottom=BASE_BEVEL)
     s = outline - base_outline(FLOOR, zt + 1, grow=-2.4, bottom=1.5)
-    s += ccyl(15.0, FLOOR - 0.1, 14.0, top=0.8)                          # lower yaw bearing boss
+    s += ccyl(15.0, FLOOR - 0.1, YAW_BRG[0] + P.BRG_W + 3.0, top=0.8)    # lower yaw bearing boss
     mx, my = YAW_MOTOR
     s += cyl(25.5, FLOOR - 0.1, F_YAW, mx, my)                          # motor stand
     for cx, cy in BTS_AT:
@@ -1178,7 +1242,7 @@ def base_tray() -> Manifold:
         s += (ccyl(POST_R + 2.2, FLOOR - 0.1, FLOOR + 5.0, top=1.0, x=x, y=y) ^ outline) - cyl(POST_R + 0.25, FLOOR, FLOOR + 6, x, y)
     s += ((cw_shape(FLOOR - 0.1, FLOOR + 14.0, g=2.4) - cw_shape(FLOOR - 0.2, FLOOR + 15.0, g=0.4)) ^ outline)   # kerb round the counterweight
     s += estop_pad() ^ outline
-    cut = bearing_pocket(FLOOR + 3.0, 14.1) + cyl(4.6, -1, FLOOR + 3.5)
+    cut = bearing_pocket(-1, YAW_BRG[0] + P.BRG_W) + cyl(SEAT_R, YAW_BRG[0] + P.BRG_W - 0.1, YAW_BRG[0] + P.BRG_W + 4)   # d13: bearing and collar go in from below
     cut += cyl(P.M775_D / 2 + 0.6, FLOOR + 6, F_YAW + 1, mx, my)        # motor body (from above)
     cut += cyl(9.5, -1, FLOOR + 6.1, mx, my)                           # terminals
     for k in range(4):
@@ -1305,7 +1369,7 @@ def base_lid() -> Manifold:
     for x, y in LID_POSTS:
         s += cyl(POST_R, FLOOR + 0.3, zt + 0.1, x, y)
         s += Manifold.cylinder(8.0, POST_R, POST_R + 2.0, 48).translate([x, y, zt - 7.95])   # wider where it meets the lid
-    cut = bearing_pocket(zt - 6.1, zt + 1.0) + cyl(6.5, zt, HB + 1)
+    cut = bearing_pocket(YAW_BRG[1], HB + 1) + cyl(SEAT_R, zt - 7, YAW_BRG[1] + 0.1)   # d13: in from the top, the shoulder below carries the tower
     cut += pie(48, 60 + MOUNT, 120 + MOUNT, zt - 1, HB + 1, r_in=34)    # wire slot (tower turns +-40)
     for x, y in LID_POSTS:
         cut += cyl(1.25, FLOOR - 1, FLOOR + 0.3 + PLATE_SCREW_IN, x, y)   # M3 tapped from below
@@ -1408,7 +1472,13 @@ def yaw_drum() -> Manifold:
 
 
 def yaw_shaft(theta=0.0) -> Manifold:
-    return d_shaft(FLOOR + 3.5, PED_Z[1] - 2).rotate([0, 0, theta])
+    return d_shaft(YAW_BRG[0] - 1.0 - COLLAR["w"], PED_Z[1] - 2).rotate([0, 0, theta])
+
+
+def yaw_collar() -> Manifold:
+    """Shaft collar under the lower yaw bearing; a printed washer keeps it off the outer ring."""
+    z1 = YAW_BRG[0] - 1.0
+    return cyl(COLLAR["od"] / 2, z1 - COLLAR["w"], z1) - cyl(4.0, z1 - COLLAR["w"] - 1, z1 + 1)
 
 
 
@@ -1658,6 +1728,8 @@ def arm_items(xy, gim=(0.0, 0.0, 0.0)):
     it = []
     it.append(("proximal_lower", "print3", proximal(0, phi[0])))
     it.append(("proximal_upper", "print3", proximal(1, phi[1])))
+    for i in range(2):
+        it.append((f"clamp_bolt_{i}", "steel", prox_clamp_bolts(*LAY_A).rotate([0, 0, phi[i]]).translate([*JOINTS[i], 0])))
     it.append(("distal_lower", "print4", distal_low(B[0], P_, psi[0])))
     it.append(("distal_upper", "print4", distal_up(B[1], P_, psi[1])))
     link = psi[0] - PSI_REF                    # distal_low turned from its angle at the workspace centre
@@ -1672,6 +1744,9 @@ def arm_items(xy, gim=(0.0, 0.0, 0.0)):
     it.append(("pin_washer_lower", "print3", pin_washer(B[0], LAY_A[0])))
     it.append(("pin_washer_upper", "print3", pin_washer(B[1], LAY_A[0])))
     it.append(("pin_washer_handle", "print3", pin_washer(P_, LAY_B[0])))
+    for k, b in enumerate(B):                                     # d13: washers that d12 left out
+        it.append((f"thin_washer_elbow_{k}", "print3", pin_washer(b, LAY_A[1] + 0.8, 0.8)))
+    it.append(("thin_washer_handle", "print3", pin_washer(P_, LAY_C[0], 0.8)))
     it.append(("bolt_elbow_lower", "steel", m8(B[0], LAY_B[0], LAY_A[1] + 0.8)))
     it.append(("bolt_elbow_upper", "steel", m8(B[1], LAY_C[0], LAY_A[1] + 0.8)))
     return it, (q, A, B, P_, phi, psi)
@@ -1686,8 +1761,9 @@ def tower_items(phi):
         it.append((f"sector_{i}", "print", sector(i).rotate([0, 0, phi[i]]).translate([jx, jy, 0])))
         it.append((f"stop_screw_{i}", "steel", stop_screw(i).rotate([0, 0, phi[i]]).translate([jx, jy, 0])))
         it.append((f"shaft_{i}", "steel", shaft(i, phi[i])))
-        for z in (2.0, REAR[1] - 2.0 - P.BRG_W):
+        for z in ARM_BRG:
             it.append((f"bearing_base_{i}_{int(z)}", "steel", bearing((jx, jy), z)))
+        it.append((f"pin_washer_base_{i}", "print3", pin_washer((jx, jy), LEV_HUB[0])))   # d13: between the rear inner race and the lever hub
         mx, my = MOTORS[i]
         f = F_LOW if i == 0 else F_UP
         it.append((f"motor_{i}", "motor", motor(f).translate([mx, my, 0])))
@@ -1708,8 +1784,10 @@ def base_items(theta, lid=True, enc=None):
     it.append(("yaw_sector", "print", yaw_sector().rotate([0, 0, theta])))
     it.append(("yaw_stop_screw", "steel", yaw_stop_screw(theta)))
     it.append(("yaw_shaft", "steel", yaw_shaft(theta)))
-    for z in (FLOOR + 3.0, HB - LID_T - 6.0):
+    for z in YAW_BRG:
         it.append((f"bearing_yaw_{int(z)}", "steel", cyl(P.BRG_OD / 2, z, z + P.BRG_W) - cyl(4, z - 1, z + 8)))
+    it.append(("pin_washer_yaw", "print3", pin_washer((0.0, 0.0), YAW_BRG[0])))
+    it.append(("yaw_collar", "steel", yaw_collar()))
     it.append(("ballast_plate", "steel", ballast_plate()))
     it.append(("ballast_counterweight", "steel", counterweight()))
     it.append(("motor_yaw", "motor", motor(F_YAW, toward=-1).translate([*YAW_MOTOR, 0])))
@@ -1765,7 +1843,9 @@ PRINTED = {
     "stylus_plug": (stylus_plug, 1, [0, 90, 0]),
     "enc_cap": (lambda: enc_cap(0.0), 3, [180, 0, 0]),
     "magnet_holder": (lambda: magnet_holder(0.0), 3, [180, 0, 0]),
-    "pin_washer": (lambda: pin_washer((0, 0), 1.0), 6, None),
+    "pin_washer": (lambda: pin_washer((0, 0), 1.0), 9, None),
+    "pin_washer_thin": (lambda: pin_washer((0, 0), 0.8, 0.8), 3, None),
+    "fit_gauge": (fit_gauge, 1, None),                                 # d13: print it first
     "elbow_spacer": (lambda: elbow_spacer((0, 0)), 1, None),
     "bal_lever_lower": (lambda: bal_lever(0), 1, None),                # front face down
     "bal_lever_upper": (lambda: bal_lever(1), 1, None),
@@ -1961,6 +2041,32 @@ def must_collide() -> list:
             turning = (yaw_drum() + enc_magnet(k)).translate([0, 0, 1.5])
         fixed = enc_items(k)[0][2] + enc_items(k)[1][2]
         add(f"{ENC_NAMES[k]} drum 1.5 mm toward its encoder board", (turning ^ fixed).volume(), "0.9 mm to the screw heads, 1.4 mm to the chip")
+    # d13: every bearing stands on a shoulder, and the parts that set the play reach the inner races
+    tray, pedm = base_tray(), pedestal()
+    seats = []
+    for i, (jx, jy) in enumerate(JOINTS):
+        seats += [(f"arm shaft {i} front bearing", front, bearing((jx, jy), ARM_BRG[0]), (0, 0, 1.0)),
+                  (f"arm shaft {i} rear bearing", rear, bearing((jx, jy), ARM_BRG[1]), (0, 0, -1.0))]
+    seats += [("yaw lower bearing", tray, bearing((0, 0), YAW_BRG[0]), (0, 0, 1.0)),
+              ("yaw upper bearing", lid, bearing((0, 0), YAW_BRG[1]), (0, 0, -1.0))]
+    for name, part, brg, d in seats:
+        add(f"{name} 1 mm past its shoulder", (part ^ brg.translate(list(d))).volume(), "1 mm ring under the outer ring")
+        race = brg ^ cyl(6.3, -500, 500, *[float(v) for v in to_trimesh(brg).centroid[:2]])
+        v = (part ^ race).volume()
+        out.append(dict(test=f"{name}: housing against the inner race (must NOT touch)", blocked=bool(v <= 0.05),
+                        note=f"shared volume {v:.1f} mm3"))
+    add("pedestal 0.5 mm down on the upper yaw bearing", (pedm.translate([0, 0, -0.5]) ^ bearing((0, 0), YAW_BRG[1])).volume(),
+        "its hub stands on the inner race")
+    v = (pedm.translate([0, 0, -0.5]) ^ lid).volume()
+    out.append(dict(test="pedestal 0.5 mm down against the lid (must NOT touch)", blocked=bool(v <= 0.05), note=f"shared volume {v:.1f} mm3"))
+    jx, jy = JOINTS[0]
+    add("proximal hub 0.5 mm inward on the front bearing",
+        (proximal(0, 0.0).translate([0, 0, 0.5]) ^ bearing((jx, jy), ARM_BRG[0])).volume(), "its shoulder is on the inner race")
+    lev = bal_lever(0).translate([jx, jy, 0])
+    add("balance lever hub 1.5 mm forward on the rear bearing", (lev.translate([0, 0, -1.5]) ^ bearing((jx, jy), ARM_BRG[1])).volume(),
+        "a 1 mm printed washer is between them")
+    add("yaw collar 1.5 mm up on the lower yaw bearing", (yaw_collar().translate([0, 0, 1.5]) ^ bearing((0, 0), YAW_BRG[0])).volume(),
+        "a 1 mm printed washer is between them")
     ped = to_tower(chassis)
     for d in ((0, 0, -0.5),):
         add("chassis pushed 0.5 mm down into the pedestal", (ped.translate(list(d)) ^ pedestal()).volume(), "it stands on the top plate")
@@ -1971,7 +2077,7 @@ def _mass(name, m) -> float:
     v = m.volume()
     if name.startswith(("bearing", "bal_bearing")):
         return v * 7.85e-3 * 0.65
-    if name.startswith(("bolt", "nut", "magnet_g", "magnet_m", "enc_screw", "shaft", "stop_screw", "yaw_stop", "yaw_shaft", "bal_pin", "bal_axle",
+    if name.startswith(("bolt", "nut", "magnet_g", "magnet_m", "enc_screw", "clamp_bolt", "yaw_collar", "shaft", "stop_screw", "yaw_stop", "yaw_shaft", "bal_pin", "bal_axle",
                         "bal_screw", "bal_nut", "bal_spring", "ballast")):
         return v * 7.85e-3
     if name.startswith("motor"):
@@ -2400,6 +2506,97 @@ def anchor_check() -> list:
     return out
 
 
+BRG_608 = dict(d=8, D=22, B=7, C0r_N=1370, source="NSK listing for 608ZZ")
+BRG_MINI4WD = {"520": dict(d=2, D=5), "620": dict(d=2, D=6, B=2.5), "830": dict(d=3, D=8), "850": dict(d=5, D=8, B=2.5, C0r_N=[91, 131]),
+               "1350 roller": dict(d=5, D=13, B=3)}
+SLACK = 0.02                                   # radial slack of one unloaded bearing or of a loose pocket [mm], for the play figures
+
+
+def bearing_check() -> dict:
+    """Hand check of every axis (d13): the worst radial load on one bearing against the static
+    rating of a 608 and of the largest Mini 4WD ball bearing, and how far the handle would
+    move if each bearing of the pair had SLACK of radial play. All loads are added as if they
+    acted in the same direction, which is on the safe side."""
+    fm = force_map(5)
+    T, Ty = fm["joint_torque_worst_Nm"], fm["yaw_torque_Nm"]
+    F = F_TARGET
+    line = max(max(b["line_force_N"]) for b in fm["balance"]["nominal"]) * 1.5
+    reach = L1 + L2
+    c0, c0_mini = BRG_608["C0r_N"], max(BRG_MINI4WD["850"]["C0r_N"])
+    axes = {}
+
+    def row(name, span, loads, lever, preload):
+        """loads: (what, force on the worst bearing [N])."""
+        tot = sum(v for _, v in loads)
+        axes[name] = dict(bearing_span_mm=round(span, 1), loads_N={k: round(v) for k, v in loads}, worst_bearing_N=round(tot),
+                          factor_608=round(c0 / tot, 1), factor_mini4wd_850=round(c0_mini / tot, 2),
+                          pocket_stress_MPa=round(tot / (P.BRG_OD * P.BRG_W), 2), lever_to_handle_mm=round(lever),
+                          handle_play_mm_without_preload=round(2 * SLACK / span * lever, 2), preload=preload)
+
+    # arm shafts: bearings in the front and rear plate, sector between them, link and lever overhung
+    span = ARM_BRG[1] - ARM_BRG[0]
+    zf, zr = ARM_BRG[0] + P.BRG_W / 2, ARM_BRG[1] + P.BRG_W / 2
+    cable = 2 * T / (SEC_R / 1000)                                    # drive tension plus as much pretension
+    link = 25.0                                                       # link force at the hub, 10 N at the hand and the arm weight
+    for i, zs in ((0, (S1 + 25.4) / 2), (1, (S2 + 38.3) / 2)):
+        loads = [("10 N across the arm plane at full reach", F * reach / span),
+                 ("balance line x 1.5, behind the rear plate", line * (CORD_Z - zf) / span),
+                 ("cable on the sector", cable * (zs - zf) / span),
+                 ("link force, in front of the front plate", link * (zf - (LAY_A[0] + LAY_A[1]) / 2) / span)]
+        row(f"arm shaft {'lower' if i == 0 else 'upper'}", span, loads, reach,
+            "proximal hub clamp in front, balance lever hub and a printed washer behind, pushed together on the inner races")
+    # pin joints: two 608 side by side in one link
+    pin = LAYER - P.BRG_W
+    row("elbow pins", pin, [("10 N across the arm plane at the handle", F * L2 / pin), ("link force", link / 2)], L2,
+        "M8 nut on the inner races through printed washers, held by thread locker")
+    arm_a = GC_DEPTH - (LAY_C[0] + LAY_C[1]) / 2
+    row("handle joint (distal_upper on the handle bolt)", pin, [("10 N at the gimbal centre", F * arm_a / pin), ("link force", link / 2)], arm_a,
+        "the handle bolt: one nut behind the A hub loads this pair and the A pair")
+    row("gimbal A", pin, [("10 N at the gimbal centre", F * (GC_DEPTH - (GA_H0 + HUB_L / 2)) / pin)], GC_DEPTH - (GA_H0 + HUB_L / 2),
+        "the same nut")
+    row("gimbal B", pin, [("10 N at the gimbal centre", F * (GB_H0 + HUB_L / 2) / pin)], GB_H0 + HUB_L / 2, "M8 nut on the inner race")
+    row("gimbal C", pin, [("10 N at the middle of the grip", F * (GC_H0 + HUB_L / 2 + STY_X[1] / 2) / pin)], GC_H0 + HUB_L / 2 + STY_X[1] / 2,
+        "M8 nut on the inner race")
+    # yaw: bearings in the tray floor and in the lid
+    span_y = YAW_BRG[1] - YAW_BRG[0]
+    zmid = (YAW_BRG[0] + YAW_BRG[1] + P.BRG_W) / 2
+    centre = (XJ + WS_C, ZM)
+    tower = [(n, mat, to_tower(m)) for n, mat, m in tower_items(pose(centre)[4])] + [("pedestal", "shell", pedestal())]
+    m_t = sum(_mass(n, m) for n, _, m in tower) / 1000
+    arms = [(n, mat, to_tower(m)) for n, mat, m in arm_items((WS_X[1], ZM))[0]]
+    m_a = sum(_mass(n, m) for n, _, m in arms) / 1000
+    r_a = sum(_mass(n, m) * math.hypot(*to_trimesh(m).center_mass[:2]) for n, _, m in arms) / 1000 / m_a
+    r_t = math.hypot(*(sum(_mass(n, m) * to_trimesh(m).center_mass[:2] for n, _, m in tower) / 1000 / m_t))
+    mom = F * max(WS_X[1], WS_Y[1] - zmid) / 1000 + (m_a * r_a + m_t * r_t) * G / 1000 / 1000 * 1000
+    cable_y = 2 * Ty / (YAW_R / 1000)
+    loads = [("10 N at the hand and the weight of tower and arms off the axis", mom * 1000 / span_y),
+             ("cable on the yaw sector", cable_y * (YS_Z0 + SEC_T / 2 - (YAW_BRG[0] + P.BRG_W / 2)) / span_y)]
+    row("yaw (tower)", span_y, loads, max(WS_X[1], WS_Y[1] - zmid),
+        "pedestal hub on the upper inner race and a shaft collar under the lower one; set with the unit standing on the shaft end")
+    axes["yaw (tower)"].update(tower_and_arms_kg=round(m_t + m_a, 2), axial_on_upper_bearing_N=round((m_t + m_a) * G),
+                               moment_Nm=round(mom, 2))
+    # the proximal hub clamp: one jaw is a 3.5 mm ring over the window
+    h = CLAMP_RING - 4.1
+    rm = (CLAMP_RING + 4.1) / 2
+    arc = math.radians(CLAMP_WIN[1] - CLAMP_WIN[0]) * rm
+    EI = 3000.0 * LAYER * h ** 3 / 12
+    arm_c = abs(CLAMP_X) - rm * math.cos(math.radians(sum(CLAMP_WIN) / 2))
+    close = 0.15
+    flat_w = 2 * math.sqrt(4.0 ** 2 - (4.0 - D_FLAT) ** 2)
+    clamp = dict(ring_wall_mm=round(h, 2), hinge_length_mm=round(arc, 1), jaw_closes_mm=close,
+                 bolt_force_to_close_N=round(EI / arc * (close / arm_c) / arm_c), strain_percent=round(100 * h * (close / arm_c) / (2 * arc), 2),
+                 turn_of_a_loose_D_bore_deg=round(math.degrees(0.1 / (flat_w / 2)), 1),
+                 handle_mm_for_that_turn=round(0.1 / (flat_w / 2) * reach, 1),
+                 note="a D-bore 0.1 mm loose on the round lets the shaft turn until a corner of the flat meets the bore; "
+                      "the clamp, or a set screw on the flat, takes that out")
+    return dict(bearing=BRG_608, mini4wd_sizes_mm=BRG_MINI4WD, static_rating_used_for_mini4wd_N=c0_mini,
+                seat=dict(pocket_diameter_mm=BRG, shoulder_ring_inner_radius_mm=SEAT_R, ring_width_mm=round(BRG / 2 - SEAT_R, 2),
+                          hub_shoulder_radius_mm=5.5, inner_ring_outer_radius_mm=6.05,
+                          note="608 ring diameters from memory of the catalogues, measure the bearings bought"),
+                slack_assumed_mm=SLACK, axes=axes, proximal_clamp=clamp,
+                preload_guide_N=[20, 50], axial_static_limit_N=round(0.5 * c0))
+
+
 def stress() -> list:
     """Hand checks of the parts that carry the joint torque."""
     fm = force_map(5)
@@ -2412,7 +2609,13 @@ def stress() -> list:
     sigma = force / (flat_w * hub_len)
     out.append(dict(part="proximal hub on the D flat", load=f"{T} N m", stress_MPa=round(sigma, 1),
                     limit_MPa=50.0, factor=round(50.0 / sigma, 1),
-                    note="bearing stress of the flat on PLA; the M3 set screw only keeps it from sliding"))
+                    note="bearing stress of the flat on PLA; d13: the clamp holds the flat seated"))
+    for name, length, load in (("upper pitch sector hub on the D flat", 38.3 - S2, T),
+                               ("yaw sector hub on the D flat", YS_HUB[1] - YS_HUB[0], fm["yaw_torque_Nm"]),
+                               ("pedestal hub on the D flat", PED_Z[1] - 2 - PED_Z[0], fm["yaw_torque_Nm"])):
+        sg = load / (flat_w / 2 / 1000) / (flat_w * length)
+        out.append(dict(part=name, load=f"{load} N m", stress_MPa=round(sg, 1), limit_MPa=50.0, factor=round(50.0 / sg, 1),
+                        note=f"as the proximal hub, {length:.1f} mm long; a flat 1 mm deep would halve it"))
     # d4 balance lever on the D flat: the spring torque is at most the arm weight torque
     Tb = fm["joint_torque_from_gravity_worst_Nm"] + 0.3
     sigma_b = Tb / (flat_w / 2 / 1000) / (flat_w * (LEV_HUB[1] - LEV_HUB[0]))
@@ -2509,6 +2712,8 @@ def export_scenes(out: Path):
     scene("encoder_yaw", [it for it in base_items(0.0, lid=False, enc=True)])
     man["encoder_world_mm"] = [[float(v) for v in place_tower(to_tower(cyl(1, 0, 1).translate([*MOTORS[k], enc_tip(k)])), 0.0)
                                 .bounding_box()[:3]] for k in range(2)] + [[*YAW_MOTOR, enc_tip(2)]]
+    man["clamp_world_mm"] = [float(v) for v in place_tower(to_tower(cyl(1, 0, 1).translate([*JOINTS[0], LAY_A[0]])), 0.0)
+                             .bounding_box()[:3]]                      # d13: the proximal hub clamp of the lower arm
     scene("balance", [it for it in items_o if it[0] not in ("upper_cup",)])
     tilt = (25.0, -55.0, 40.0)
     items_g, _ = assembly(None, 15.0, gim=tilt)
@@ -2562,6 +2767,7 @@ def main():
     res["anchors"] = anchor_check()
     res["estop_press"] = estop_press()
     res["encoders"] = encoder_check()
+    res["bearings"] = bearing_check()
     res["must_collide"] = must_collide()
     res["balance_clearance"] = bal_clearance()
     res["force"] = force_map()
@@ -2570,7 +2776,7 @@ def main():
     plan_svg(RELEASE / "workspace_plan.svg")
     (RELEASE / "checks.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     export_scenes(HERE / "build")
-    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "stop_clearance", "must_collide", "balance_clearance", "encoders", "force", "tipping", "stress")},
+    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "stop_clearance", "must_collide", "balance_clearance", "encoders", "bearings", "force", "tipping", "stress")},
                      indent=1, default=float))
     print("sweep", json.dumps(res["sweep"], indent=1))
     print("gimbal sweep", json.dumps(res["gimbal_sweep"], indent=1))
