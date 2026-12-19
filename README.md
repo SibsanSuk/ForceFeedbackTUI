@@ -16,7 +16,7 @@
 |---|---|
 | [DESIGN.md](DESIGN.md) | บันทึกการออกแบบระบบ: ขนาดแขน แรงบิด เทียบมอเตอร์ งบประมาณ ความปลอดภัย |
 | [cad/ASSEMBLY.md](cad/ASSEMBLY.md) | **คู่มือประกอบ** พร้อมภาพ render การตั้งค่าพิมพ์รายชิ้น รายการของที่ต้องซื้อ ตารางเปลี่ยนชิ้นพิมพ์เป็นวัสดุจริง และผลตรวจจากโมเดล |
-| [cad/versions/r5](cad/versions/r5/README.md) | **ไฟล์รุ่นปัจจุบัน** STL 22 แบบ ผลตรวจ แบบรายชิ้น และไฟล์ ZIP (STL เปิดดูเป็น 3D บน GitHub ได้) |
+| [cad/versions/r6](cad/versions/r6/README.md) | **ไฟล์รุ่นปัจจุบัน** STL 22 แบบ ผลตรวจ แบบรายชิ้น และไฟล์ ZIP (STL เปิดดูเป็น 3D บน GitHub ได้) |
 | [cad/versions](cad/versions/README.md) | ตารางรุ่นและสิ่งที่เปลี่ยนในแต่ละรุ่น |
 | [cad/DESIGN_LOG.md](cad/DESIGN_LOG.md) | เหตุผลของการเปลี่ยนแบบแต่ละรุ่น |
 | [cad/base_plate_drill.svg](cad/base_plate_drill.svg) | แบบเจาะแผ่นฐาน 1:1 |

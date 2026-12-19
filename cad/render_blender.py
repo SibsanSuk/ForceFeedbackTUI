@@ -32,6 +32,20 @@ MATERIALS = {               # base colour, metallic, roughness
     "handle": ((0.95, 0.85, 0.15, 1), 0.0, 0.40),   # hot-stick yellow
     "estop": ((0.85, 0.05, 0.05, 1), 0.0, 0.40),
     "magnet": ((0.55, 0.05, 0.08, 1), 0.3, 0.40),
+    "shell": ((0.20, 0.22, 0.25, 1), 0.0, 0.50),    # electronics tray
+    "shell2": ((0.45, 0.48, 0.52, 1), 0.0, 0.50),   # its lid
+}
+# Product colours for the overall views: one dark body colour, lighter arms, one accent.
+# The exploded and cutaway views keep the colour-coded set above so the parts can be told apart.
+PRODUCT = {
+    "print": ((0.045, 0.050, 0.058, 1), 0.0, 0.42),
+    "print2": ((0.045, 0.050, 0.058, 1), 0.0, 0.42),
+    "shell": ((0.045, 0.050, 0.058, 1), 0.0, 0.42),
+    "shell2": ((0.085, 0.092, 0.105, 1), 0.0, 0.38),
+    "print3": ((0.46, 0.48, 0.50, 1), 0.0, 0.40),
+    "print4": ((0.46, 0.48, 0.50, 1), 0.0, 0.40),
+    "handle": ((0.95, 0.42, 0.04, 1), 0.0, 0.40),
+    "plywood": ((0.30, 0.31, 0.33, 1), 0.0, 0.60),
 }
 
 
@@ -56,10 +70,10 @@ def reset():
     w.node_tree.nodes["Background"].inputs[1].default_value = 0.55
 
 
-def make_materials():
+def make_materials(override=None, tag=""):
     mats = {}
-    for name, (col, met, rough) in MATERIALS.items():
-        m = bpy.data.materials.new(name)
+    for name, (col, met, rough) in {**MATERIALS, **(override or {})}.items():
+        m = bpy.data.materials.new(name + tag)
         m.use_nodes = True
         b = m.node_tree.nodes["Principled BSDF"]
         b.inputs["Base Color"].default_value = col
@@ -188,13 +202,14 @@ def main():
     man = json.loads((BUILD / "manifest.json").read_text())
     reset()
     mats = make_materials()
+    product = make_materials(PRODUCT, "_product")
     lights()
 
     # ---------------- assembly views
-    asm, _ = import_scene(man["scenes"]["assembly"], mats, "assembly")
+    asm, _ = import_scene(man["scenes"]["assembly"], product, "assembly")
     table = bpy.data.materials.new("table")
     table.use_nodes = True
-    table.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.55, 0.56, 0.58, 1)
+    table.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.70, 0.70, 0.69, 1)
     bpy.ops.mesh.primitive_plane_add(size=3.0, location=(0, 0.3, -0.0121))
     bpy.context.active_object.name = "table"
     bpy.context.active_object.data.materials.append(table)
@@ -244,7 +259,7 @@ def main():
 
     # ---------------- r5: base unit with the lid pulled out and one guard lifted
     cut.hide_render = True
-    import_scene(man["scenes"]["bay_open"], mats, "bay_open")
+    import_scene(man["scenes"]["bay_open"], product, "bay_open")
     camera((0.0, -0.03, 0.03), (-0.35, 1.0, 1.05), 0.75, lens=50)
     render(OUT / "base_unit_open.jpg")
     remove_camera()

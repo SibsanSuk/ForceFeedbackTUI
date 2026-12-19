@@ -25,7 +25,7 @@ import numpy as np
 from manifold3d import CrossSection, Manifold
 
 SEG = 96  # circle segments
-VERSION = "r5"   # bump whenever any STL changes; build.py writes to versions/<VERSION>/
+VERSION = "r6"   # bump whenever any STL changes; build.py writes to versions/<VERSION>/
 MATERIAL = "PLA"
 
 # ---------------------------------------------------------------- mechanism (from sim/design.json)
@@ -148,7 +148,7 @@ DC_HOLE_D, DC_AT = 12.0, (60.0, 30.0)   # panel DC socket (x, z) in the rear wal
 SNAP_T, SNAP_BARB = 1.6, 1.0         # board snap blade thickness and barb
 # drum guard: a hood over the drum and the point where the cable runs onto it
 GUARD_X = 20.0                       # half width
-GUARD_ROOF_Z = (102.0, 104.0)
+GUARD_ROOF_Z = (102.0, 105.0)
 GUARD_LEG_T, GUARD_BARB = 2.2, 1.5
 
 
@@ -166,6 +166,42 @@ def hcyl(r, length, axis="x", center=(0, 0, 0), seg=48) -> Manifold:
     c = Manifold.cylinder(length, r, r, seg, True)
     c = c.rotate([0, 90, 0]) if axis == "x" else c.rotate([90, 0, 0])
     return c.translate(list(center))
+
+
+BEVEL = 2.0     # r6: one bevel size for the outer edges of the body parts
+
+
+def _outline(x0, x1, y0, y1, r, d, round_):
+    """Plan outline of a rectangle moved inward by d: corners rounded with radius r, or cut."""
+    x0, x1, y0, y1 = x0 + d, x1 - d, y0 + d, y1 - d
+    if round_:
+        rr = max(r - d, 0.05)
+        return [(cx + rr * math.cos(math.radians(a)), cy + rr * math.sin(math.radians(a)))
+                for cx, cy, a0 in ((x1 - rr, y1 - rr, 0), (x0 + rr, y1 - rr, 90),
+                                   (x0 + rr, y0 + rr, 180), (x1 - rr, y0 + rr, 270))
+                for a in np.linspace(a0, a0 + 90, 13)]
+    c = max(r - 0.586 * d, 0.05)
+    return [(x1 - c, y0), (x1, y0 + c), (x1, y1 - c), (x1 - c, y1),
+            (x0 + c, y1), (x0, y1 - c), (x0, y0 + c), (x0 + c, y0)]
+
+
+def bbox(x0, x1, y0, y1, z0, z1, r=2 * BEVEL, top=BEVEL, bottom=0.0, round_=True, steep=1.03) -> Manifold:
+    """Box with rounded (or cut) vertical corners and bevelled top and bottom edges. The
+    bevels are a little steeper than 45 deg so they print without support either way up."""
+    levels = [(z0, bottom), (z0 + bottom * steep, 0.0), (z1 - top * steep, 0.0), (z1, top)]
+    pts = [(x, y, z) for z, d in levels for x, y in _outline(x0, x1, y0, y1, r, d, round_)]
+    return Manifold.hull_points(pts)
+
+
+def ccyl(r, z0, z1, top=0.0, bottom=0.0, x=0.0, y=0.0) -> Manifold:
+    """Cylinder with bevelled end edges."""
+    e, k = 0.01, 1.03
+    m = cyl(r, z0 + bottom * k, z1 - top * k, x, y)
+    if top:
+        m += cyl(r - top, z1 - e, z1, x, y)
+    if bottom:
+        m += cyl(r - bottom, z0, z0 + e, x, y)
+    return Manifold.hull(m)
 
 
 def hexagon(af, z0, z1, x=0.0, y=0.0) -> Manifold:
@@ -190,7 +226,7 @@ def polar(r, deg):
     return r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg))
 
 
-def sleeve(direction: int, lev: dict, inner: float = SLEEVE_START, floor_z=None) -> tuple[Manifold, Manifold]:
+def sleeve(direction: int, lev: dict, inner: float = SLEEVE_START, floor_z=None, bottom=1.0) -> tuple[Manifold, Manifold]:
     """Socket for a 20 x 20 link end, along +x (direction=1) or -x (direction=-1).
     It reaches from `inner` to SLEEVE_START + SLEEVE_LEN from the joint axis.
     Returns (solid, cut) so callers can union several solids before cutting."""
@@ -198,7 +234,7 @@ def sleeve(direction: int, lev: dict, inner: float = SLEEVE_START, floor_z=None)
     outer = SLEEVE_START + SLEEVE_LEN
     z0 = lev["floor"] if floor_z is None else floor_z
     xs = sorted((direction * inner, direction * outer))
-    solid = box(xs[0], xs[1], -w, w, z0, lev["top"])
+    solid = bbox(xs[0], xs[1], -w, w, z0, lev["top"], r=2.0, top=BEVEL, bottom=bottom)
     bs = sorted((direction * (TUBE_START - 0.6), direction * (outer + 1)))
     cut = box(bs[0], bs[1], -SLEEVE_IN / 2, SLEEVE_IN / 2, lev["tube"], lev["roof"])
     for xb in SLEEVE_BOLTS:                                   # vertical M4 through-bolts
@@ -221,12 +257,12 @@ def joint_base() -> Manifold:
     Joint axis at the origin, motor axis at (0, -CAPSTAN_C)."""
     C = CAPSTAN_C
     top0 = TOWER_H - 5.0
-    s = box(-SLAB_HALF, SLAB_HALF, -(C + 42), 45, 0, SLAB_T)    # slab
-    s += box(-30, 30, -30, 30, 0, TOWER_H)                      # bearing tower
-    s += box(-29, 29, -C - 29, -C + 29, 0, TOWER_H)             # motor tower
+    s = bbox(-SLAB_HALF, SLAB_HALF, -(C + 42), 45, 0, SLAB_T, r=8.0, top=1.5)      # slab
+    s += bbox(-30, 30, -30, 30, 0, TOWER_H, r=6.0)              # bearing tower
+    s += bbox(-29, 29, -C - 29, -C + 29, 0, TOWER_H, r=6.0)     # motor tower
     for sx in (-1, 1):                                          # side webs tie the towers together
-        x0, x1 = sorted((sx * 24, sx * 30))
-        s += box(x0, x1, -C + 28, -29, 0, 70)
+        x0, x1 = sorted((sx * 24, sx * 29))
+        s += bbox(x0, x1, -C + 20, -20, 0, 70, r=0.5)
     for blk in _stop_blocks():                                  # end stops, see STOP_R
         s += blk
     cut = cyl(4.6, -1, TOWER_H + 1)                             # shaft clearance
@@ -348,7 +384,7 @@ def _stop_blocks() -> list:
     fits both sides. The stop nut touches a block STOP_OVER degrees past the joint range."""
     half = math.degrees(math.asin(STOP_NUT_R / STOP_R))
     near = _stop_angle() + Q_RIGHT[1] + STOP_OVER + half        # block face, world angle
-    blk = pie(STOP_R + 6, near, near + 24, *STOP_Z, r_in=STOP_R - 6)
+    blk = pie(STOP_R + 6, near, near + 24, STOP_Z[0] - BEVEL - 0.1, STOP_Z[1], r_in=STOP_R - 6)   # starts below the tower bevel
     return [blk, blk.mirror([1, 0, 0])]
 
 
@@ -387,9 +423,9 @@ def sector(side: str = "right") -> Manifold:
     anchors = [polar(SECTOR_R - 17, a0 - 9), polar(SECTOR_R - 17, a1 + 9)]
     for (ax, ay), a in zip(anchors, (a0, a1)):
         s += Manifold.hull(cyl(6, z0, z1, ax, ay) + cyl(6, z0, z1, *polar(SECTOR_R - 32, a)))
-        s += cyl(6, z1, z1 + 10, ax, ay)
+        s += ccyl(6, z1, z1 + 10, top=1.0, x=ax, y=ay)
     s += cyl(HUB_D / 2, z0, z0 + 16)
-    sl, sl_cut = sleeve(+1, LEV_A, floor_z=z0)
+    sl, sl_cut = sleeve(+1, LEV_A, floor_z=z0, bottom=0.0)
     s += sl
     cut = sl_cut + cyl(4.05, z0 - 1, z0 + 17)
     for ang in (90, 135):                                     # M3 set screws with captive nuts
@@ -411,7 +447,7 @@ def sector(side: str = "right") -> Manifold:
 def elbow_housing(lev: dict, housing_d: float, sleeve_dir: int = -1) -> Manifold:
     """Bearing housing (two 608) with a tube socket on the -x side (sleeve_dir=-1)."""
     z0, z1 = lev["floor"], lev["top"]
-    s = cyl(housing_d / 2, z0, z1)
+    s = ccyl(housing_d / 2, z0, z1, top=1.5, bottom=1.0)
     sl, sl_cut = sleeve(sleeve_dir, lev, inner=SLEEVE_START - 4)
     s += sl
     cut = sl_cut + cyl(4.6, z0 - 1, z1 + 1)
@@ -430,7 +466,7 @@ def elbow_pin(lev: dict) -> Manifold:
     bearings of the elbow housing below. lev = LEV_B (left) or LEV_C (right)."""
     z0 = LEV_A["top"] + PIN_WASHER_T         # flat underside; pin_washer sits on the inner race
     z1 = lev["top"]
-    s = cyl(BOSS_D / 2, z0, z1)
+    s = ccyl(BOSS_D / 2, z0, z1, top=1.5, bottom=0.8)
     sl, sl_cut = sleeve(+1, lev, inner=SLEEVE_START - 4)
     s += sl
     cut = sl_cut + cyl(4.2, z0 - 2, z1 + 1)
@@ -454,11 +490,11 @@ def end_pin() -> Manifold:
     """Handle joint, on the end of the right distal tube. Holds the M8 bolt and the handle."""
     z0 = LEV_B["top"] + PIN_WASHER_T         # flat underside, level with the socket floor
     floor_top = LEV_C["top"] + 4.0
-    s = cyl(BOSS_D / 2, z0, LEV_C["top"])
+    s = ccyl(BOSS_D / 2, z0, LEV_C["top"], bottom=0.8)
     sl, sl_cut = sleeve(-1, LEV_C, inner=SLEEVE_START - 4)
     s += sl
     r_cup = HANDLE_D / 2 + 5.0
-    s += cyl(r_cup, LEV_C["top"] - 4, floor_top + HANDLE_SOCKET_DEPTH)
+    s += ccyl(r_cup, LEV_C["top"] - 4, floor_top + HANDLE_SOCKET_DEPTH, top=1.5)
     flare = r_cup - BOSS_D / 2                # 45 deg cone under the cup, so it prints upright
     s += Manifold.cylinder(flare, BOSS_D / 2, r_cup, SEG).translate([0, 0, LEV_C["top"] - 4 - flare])
     cut = sl_cut + cyl(4.2, z0 - 2, floor_top + 1)
@@ -478,7 +514,7 @@ CASTER_BOTTOM_Z = -PLATE_T + BALL_UNIT_H
 def caster_leg() -> Manifold:
     """Carries the handle joint on a ball transfer unit rolling on the table."""
     ztop = LEV_B["floor"]
-    s = cyl(END_HOUSING_D / 2, ztop - 6, ztop) + cyl(15, CASTER_BOTTOM_Z, ztop - 6)
+    s = ccyl(END_HOUSING_D / 2, ztop - 6, ztop, bottom=3.0) + ccyl(15, CASTER_BOTTOM_Z, ztop - 6, bottom=2.0)
     cut = cyl(9.5, ztop - 16, ztop + 1)                               # room for nut + washer
     for k in range(3):
         x, y = polar(16.5, 90 + k * 120)
@@ -517,16 +553,16 @@ def printed_link(axis_len: float, lev: dict, widths) -> list[Manifold]:
     sock = SLEEVE_START + SLEEVE_LEN                      # 88: socket mouth
     e = 0.01
 
-    def slab(x, w):
-        return box(x, x + e, -w / 2, w / 2, z0, z1)
+    def slab(x, w, c=BEVEL):                  # bevelled long edges; c = 0.5 where it meets a spigot
+        return box(x, x + e, -w / 2, w / 2, z0 + c * 1.03, z1 - c * 1.03) + box(x, x + e, -w / 2 + c, w / 2 - c, z0, z1)
 
     body = Manifold.hull(slab(sock + 12, widths[0]) + slab(axis_len - sock - 12, widths[1]))
     def spigot(x0, x1, ch=0.5):               # chamfered long edges: no elephant foot in the socket
         return Manifold.hull(box(x0, x1, -t + ch, t - ch, z0, z1) + box(x0, x1, -t, t, z0 + ch, z1 - ch))
 
     full = spigot(TUBE_START, sock + e) + spigot(axis_len - sock, axis_len - TUBE_START)
-    full += Manifold.hull(slab(sock, TUBE) + slab(sock + 12, widths[0])) + body
-    full += Manifold.hull(slab(axis_len - sock - 12, widths[1]) + slab(axis_len - sock, TUBE))
+    full += Manifold.hull(slab(sock, TUBE, 0.5) + slab(sock + 12, widths[0])) + body
+    full += Manifold.hull(slab(axis_len - sock - 12, widths[1]) + slab(axis_len - sock, TUBE, 0.5))
     cut = Manifold()
     for xb in SLEEVE_BOLTS:                                # socket bolts at both ends
         cut += cyl(2.2, z0 - 1, z1 + 1, x=xb) + cyl(2.2, z0 - 1, z1 + 1, x=axis_len - xb)
@@ -634,11 +670,21 @@ def ebox_tray() -> Manifold:
     cut += hcyl(DC_HOLE_D / 2, 12, "y", (DC_AT[0], y0, DC_AT[1]))
     zu = BOARD_Z + PCB_T + 1.5                                               # USB plug
     cut += box(ESP_AT[0] - 6.5, ESP_AT[0] + 6.5, y0 - 1, y0 + BAY_WALL + 1, zu - 4.5, zu + 4.5)
+    for sx in (-1, 1):                                                       # the rounded outer corners need meat inside
+        for ya, yb in ((y0 + BAY_WALL - 0.1, y0 + BAY_WALL + 3.0), (y1 - BAY_WALL - 3.0, y1 - BAY_WALL + 0.1)):
+            xs = sorted((sx * (wi - 3.0), sx * (wi + 0.1)))
+            s += box(xs[0], xs[1], ya, yb, 12.0, LID_Z - 0.1)
     s -= cut
+    s ^= _bay_envelope()
     for ky in KEY_Y:
         k = _key(0, SLAB_T).translate([0, ky, 0])
         s += k + k.mirror([1, 0, 0])
     return s
+
+
+def _bay_envelope() -> Manifold:
+    """Outer shape of the tray and lid: rounded corners, bevelled top edge."""
+    return bbox(-BAY_X, BAY_X, BAY_Y[0], BAY_Y[1], 0, BAY_TOP, r=5.0, top=1.0)
 
 
 LID_HALF = BAY_X - BAY_WALL - 0.4          # half width of the lid underside
@@ -655,7 +701,7 @@ def ebox_lid() -> Manifold:
     low = box(-LID_HALF, LID_HALF, yr, y1, z0, z0 + 0.01)
     e = LID_T - 0.03                                    # just under 45 deg
     top = box(-LID_HALF + e, LID_HALF - e, yr + e, y1, z1 - 0.01, z1)
-    s = Manifold.hull(low + top)
+    s = Manifold.hull(low + top) ^ _bay_envelope()
     for sx in (-1, 1):                                                       # slots around the finger
         xs = sorted((sx * LATCH_W, sx * (LATCH_W + 1.2)))
         s -= box(xs[0], xs[1], LATCH_ROOT_Y, y1 + 1, z0 - 1, z1 + 1)
@@ -695,6 +741,7 @@ def drum_guard() -> Manifold:
         cut += box(xs[0], xs[1], ybk - 1, yb, 85.0, z_free)
     cut += box(-7.0, 7.0, ybk + GUARD_LEG_T, yb + 0.6, 85.0, z_free)
     s -= cut
+    s ^= bbox(-gx, gx, ybk, 22.0, TOWER_H, GUARD_ROOF_Z[1], r=3.0, top=1.2, round_=False, steep=1.0)
     z_win = TOWER_H - 5.0 - 9.0                           # top of the back window, 66
     leg = box(-6.0, 6.0, ybk, ybk + GUARD_LEG_T, z_win - 4.5, 86.0)
     yl = ybk + GUARD_LEG_T
@@ -730,7 +777,7 @@ def esp_model() -> Manifold:
 def handle_grip() -> Manifold:
     """Printed hot-stick stand-in, 34 mm like 1 inch PVC pipe so either fits the socket."""
     z0 = LEV_C["top"] + 4.0
-    s = cyl(HANDLE_D / 2, z0, z0 + HANDLE_LEN)
+    s = ccyl(HANDLE_D / 2, z0, z0 + HANDLE_LEN, top=BEVEL, bottom=0.8)
     r_in = HANDLE_D / 2 - 4
     cut = cyl(r_in, z0 - 1, z0 + HANDLE_LEN - 4 - r_in)
     cut += Manifold.cylinder(r_in, r_in, 0.01, SEG).translate([0, 0, z0 + HANDLE_LEN - 4 - r_in])   # 45 deg roof

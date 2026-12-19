@@ -180,9 +180,9 @@ def assembly(p_mm=RENDER_POSE):
 
 def electronics_bay(lid=True):
     """Tray, lid and the bought parts inside it (placeholders), world frame."""
-    out = [("ebox_tray", "print3", P.ebox_tray())]
+    out = [("ebox_tray", "shell", P.ebox_tray())]
     if lid:
-        out.append(("ebox_lid", "print4", P.ebox_lid()))
+        out.append(("ebox_lid", "shell2", P.ebox_lid()))
     for side, at in zip(("left", "right"), P.BTS_AT):
         pcb, sink = P.bts_model(*at)
         out += [(f"bts7960_{side}", "pcb", pcb), (f"bts7960_sink_{side}", "alu", sink)]
