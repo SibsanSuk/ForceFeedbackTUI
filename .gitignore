@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 cad/build/
 *.blend1
+cad/desk/build/

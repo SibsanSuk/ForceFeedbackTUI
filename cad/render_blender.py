@@ -284,4 +284,5 @@ def main():
     render(OUT / "base_unit_top.jpg")
 
 
-main()
+if __name__ == "__main__":      # Blender -P runs this as __main__; cad/desk imports the helpers
+    main()
