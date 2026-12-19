@@ -21,6 +21,8 @@ d3 widens the gimbal B axis from +-40 to +-70 deg: the A yoke plate sits above t
 yoke, the B bearings move into that plate, and the gimbal centre moves 50 mm further out.
 d4 adds a spring balance behind the rear plate for both base joints, see bal_lever() and
 bal_rail(): the motors no longer hold the weight of the arms all the time.
+d5 adds a 10 mm steel plate under the base, see ballast_plate(): the arms and the handle
+reach far out to the arm side, and the base alone was too light to stand against 10 N.
 """
 from __future__ import annotations
 
@@ -42,7 +44,7 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d4"
+VERSION = "d5"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
@@ -868,10 +870,54 @@ def base_tray() -> Manifold:
     for x, y in LID_SCREWS:                                            # screw posts for the lid
         post = ccyl(4.5, FLOOR - 0.1, zt, x=x, y=y) - cyl(1.25, zt - 12, zt + 1, x, y)
         s += post
+    for x, y in LID_SCREWS:                                            # M3 from the steel plate below
+        s -= cyl(1.25, -1, PLATE_SCREW_IN, x, y)
     return s
 
 
 LID_SCREWS = [(-98.0, -138.0), (98.0, -138.0), (-55.0, 55.0), (55.0, 55.0)]
+
+# ---- ballast plate (d5)
+PLATE_T = 10.0                         # mild steel, laser cut; two 5 mm plates stacked also work
+PLATE_SCREW_IN = 10.0                  # tapped depth in the tray floor and post (M3)
+STEEL = 7.85e-3                        # g / mm3
+
+
+def ballast_plate() -> Manifold:
+    """Steel plate with the outline of the base, under the tray floor. Four M3 countersunk
+    screws (M3 x 20) go up through it into the bottom of the lid posts. Holes under the yaw
+    bearing bolt and under the yaw motor terminals keep both reachable from below."""
+    s = base_outline(-PLATE_T, 0, grow=-0.5)
+    s -= cyl(6.0, -PLATE_T - 1, 1)                                     # yaw bearing bolt
+    s -= cyl(10.5, -PLATE_T - 1, 1, 0.0, -C_Y)                         # yaw motor terminals
+    for x, y in LID_SCREWS:
+        s -= cyl(1.7, -PLATE_T - 1, 1, x, y)
+        s -= Manifold.cylinder(1.6, 3.3, 1.7, 48).translate([x, y, -PLATE_T - 0.01])   # 90 deg countersink
+    return s
+
+
+def ballast_plate_svg(fn: Path):
+    """1:1 drawing of the plate for the laser cutter (millimetres)."""
+    cs = ballast_plate().slice(-PLATE_T / 2)
+    polys = cs.to_polygons()
+    pts = np.vstack(polys)
+    x0, y0 = pts.min(axis=0) - 10
+    x1, y1 = pts.max(axis=0) + 10
+    w, h = x1 - x0, y1 - y0 + 30
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.1f}mm" height="{h:.1f}mm" viewBox="0 0 {w:.1f} {h:.1f}">']
+    d = ""
+    for poly in polys:
+        d += "M" + " L".join(f"{x - x0:.2f},{y1 - y:.2f}" for x, y in poly) + " Z "
+    out.append(f'<path d="{d}" fill="none" stroke="#000" stroke-width="0.2"/>')
+    out.append(f'<text x="5" y="{h - 18:.1f}" font-size="5" font-family="sans-serif">desk {VERSION} ballast plate, '
+               f'mild steel {PLATE_T:.0f} mm, 1:1, mm. 4 holes 3.4 mm countersunk 90 deg on the bottom face '
+               f'(M3 x 20 flat head).</text>')
+    out.append(f'<text x="5" y="{h - 10:.1f}" font-size="5" font-family="sans-serif">size {np.ptp(pts[:, 0]):.1f} x '
+               f'{np.ptp(pts[:, 1]):.1f} mm, mass {ballast_plate().volume() * STEEL / 1000:.2f} kg. Print at 100 % and '
+               f'check the 50 mm bar.</text>')
+    out.append(f'<line x1="5" y1="{h - 4:.1f}" x2="55" y2="{h - 4:.1f}" stroke="#000" stroke-width="0.5"/>')
+    out.append("</svg>")
+    fn.write_text("\n".join(out))
 
 
 def base_lid() -> Manifold:
@@ -1277,6 +1323,7 @@ def base_items(theta, lid=True):
     it.append(("yaw_shaft", "steel", yaw_shaft(theta)))
     for z in (FLOOR + 3.0, HB - LID_T - 6.0):
         it.append((f"bearing_yaw_{int(z)}", "steel", cyl(P.BRG_OD / 2, z, z + P.BRG_W) - cyl(4, z - 1, z + 8)))
+    it.append(("ballast_plate", "steel", ballast_plate()))
     it.append(("motor_yaw", "motor", motor(F_YAW, toward=-1).translate([0, -C_Y, 0])))
     it.append(("drum_yaw", "print2", yaw_drum()))
     it.append(("cable_yaw", "cable", yaw_cable(theta)))
@@ -1353,7 +1400,7 @@ def to_trimesh(m) -> trimesh.Trimesh:
 KT, MOTOR_FRICTION, CAPSTAN_EFF = 0.030, 0.0135, 0.90     # RS-775 24 V, see DESIGN.md
 STALL = 0.72
 G = 9.81
-DESK = box(-500, 500, -500, 700, -10, 0)
+DESK = box(-500, 500, -500, 700, -PLATE_T - 10, -PLATE_T)    # desk top under the steel plate
 NOT_SOLID = ("cable",)
 
 
@@ -1386,7 +1433,7 @@ def sweep(n=7, yaws=(YAW[0], 0.0, YAW[1])) -> dict:
                 worst={k: dict(mm3=v[0], handle_plane_mm=v[1], yaw_deg=v[2]) for k, v in worst.items()})
 
 
-PLANE_DESK = box(-500, 500, -10, 0, -500, 500)       # the desk top in the plane frame (plane y = height)
+PLANE_DESK = box(-500, 500, -PLATE_T - 10, -PLATE_T, -500, 500)   # the desk top in the plane frame (plane y = height)
 
 
 def gimbal_sweep(n=3, angles_a=(-110.0, -55.0, 0.0, 55.0, 110.0), angles_b=(-70.0, -35.0, 0.0, 35.0, 70.0)) -> dict:
@@ -1469,7 +1516,7 @@ def _mass(name, m) -> float:
     if name.startswith(("bearing", "bal_bearing")):
         return v * 7.85e-3 * 0.65
     if name.startswith(("bolt", "nut", "magnet_g", "shaft", "stop_screw", "yaw_stop", "yaw_shaft", "bal_pin", "bal_axle",
-                        "bal_screw", "bal_nut", "bal_spring")):
+                        "bal_screw", "bal_nut", "bal_spring", "ballast")):
         return v * 7.85e-3
     if name.startswith("motor"):
         return 350.0
@@ -1624,7 +1671,7 @@ def tipping() -> dict:
                           [math.sin(math.radians(th)), math.cos(math.radians(th))]])
             for xy in workspace_grid(5):
                 Hh = R @ np.array([xy[0], Y0 - hand_depth])
-                z = xy[1]
+                z = xy[1] + PLATE_T
                 cg = R @ cg0
                 for case, fd, fh in (("10 N down", F_TARGET, 0.0), ("10 N outward", 0.0, F_TARGET)):
                     u = Hh / np.linalg.norm(Hh)
@@ -1642,7 +1689,8 @@ def tipping() -> dict:
     return dict(mass_kg=round(M / 1000, 2), cg_world_mm=[round(float(v)) for v in c],
                 worst_margin_mm=round(float(worst[0]), 1), worst=worst[1],
                 stable_without_clamp=bool(worst[0] > 0),
-                ballast_for_5mm_margin_kg=ballast,
+                extra_ballast_for_5mm_margin_kg=ballast,
+                ballast_plate_kg=round(ballast_plate().volume() * STEEL / 1000, 2),
                 note="negative margin: the centre of pressure leaves the base, it tips without the clamps")
 
 
@@ -1773,6 +1821,8 @@ def main():
                              gimbal_centre_depth_mm=round(GC_DEPTH, 1),
                              bolts_mm=dict(handle_A=round(tip(GA_H0) + LAY_B[1] + 0.8, 1), B=BOLTS["B"], C=BOLTS["C"])))
     res["print"] = export()
+    ballast_plate_svg(RELEASE / "ballast_plate.svg")
+    to_trimesh(ballast_plate()).export(RELEASE / "ballast_plate_steel.stl")
     print("print report", round(time.time() - t, 1))
     res["interference_centre_pose"] = overlaps(assembly()[0])
     res["sweep"] = sweep()
