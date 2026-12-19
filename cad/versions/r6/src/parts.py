@@ -374,6 +374,26 @@ def _arc_limits_right() -> tuple[float, float]:
     return centre - half, centre + half
 
 
+ANCHOR_TOP = SECTOR_Z0 + SECTOR_T + 10.0   # top of the cable anchor posts
+CABLE_WRAP_Z = (95.5, 96.8, 98.1)          # turns of cable round each post, below the screw
+
+
+def _anchor_points() -> list:
+    """Centres of the two cable anchor posts in the link frame (right side): just past each
+    end of the sector arc, 17 mm inside the rim."""
+    a0, a1 = _arc_limits_right()
+    return [polar(SECTOR_R - 17, a0 - 9), polar(SECTOR_R - 17, a1 + 9)]
+
+
+def anchor_screws(side: str = "right") -> Manifold:
+    """M3 x 16 screws with washers on top of the anchor posts (bought), sector frame."""
+    m = Manifold()
+    for x, y in _anchor_points():
+        m += cyl(3.5, ANCHOR_TOP, ANCHOR_TOP + 0.5, x, y)            # washer
+        m += cyl(2.75, ANCHOR_TOP + 0.5, ANCHOR_TOP + 3.5, x, y)     # cap head
+    return m.mirror([1, 0, 0]) if side == "left" else m
+
+
 def _stop_angle() -> float:
     """Link-frame angle of the stop screw: opposite the link, in the middle of the sector."""
     return -90.0 - sum(Q_RIGHT) / 2
@@ -420,7 +440,7 @@ def sector(side: str = "right") -> Manifold:
     # cable anchors: a post just past each arc end, inside the rim so it never reaches the
     # drum. The post is bare on the rim side over its whole height, so the cable can arrive
     # at any height of the track and be wound up the post to the screw.
-    anchors = [polar(SECTOR_R - 17, a0 - 9), polar(SECTOR_R - 17, a1 + 9)]
+    anchors = _anchor_points()
     for (ax, ay), a in zip(anchors, (a0, a1)):
         s += Manifold.hull(cyl(6, z0, z1, ax, ay) + cyl(6, z0, z1, *polar(SECTOR_R - 32, a)))
         s += ccyl(6, z1, z1 + 10, top=1.0, x=ax, y=ay)
@@ -864,6 +884,16 @@ def cable_on_sector(q_link_deg: float) -> Manifold:
             continue
         ring = pie(r + 0.6, lo, hi, zc - 0.6, zc + 0.6, r_in=r - 0.6)
         parts += ring
+    # from each end of the arc on to its anchor post, then a few turns round the post
+    rc = 6.0 + 0.6
+    for a_end, (px, py) in zip((a0, a1), _anchor_points()):
+        ex, ey = polar(r, a_end)
+        ang = math.atan2(ey - py, ex - px)
+        tx, ty = px + rc * math.cos(ang), py + rc * math.sin(ang)
+        parts += Manifold.hull(Manifold.sphere(0.6, 16).translate([ex, ey, zc]) +
+                               Manifold.sphere(0.6, 16).translate([tx, ty, CABLE_WRAP_Z[0]]))
+        for z in CABLE_WRAP_Z:
+            parts += cyl(rc + 0.6, z - 0.6, z + 0.6, px, py) - cyl(rc - 0.6, z - 1, z + 1, px, py)
     return parts.rotate([0, 0, q_link_deg])
 
 

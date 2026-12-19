@@ -141,10 +141,12 @@ def assembly(p_mm=RENDER_POSE):
         if side == "right":
             add("sector_right", "print", place(P.sector("right"), q[1], a))
             add("stop_screw_right", "steel", place(P.stop_screw("right"), q[1], a))
+            add("anchor_screws_right", "steel", place(P.anchor_screws("right"), q[1], a))
             add("cable_sector_right", "cable", place(P.cable_on_sector(q[1]), 0, a))
         else:
             add("sector_left", "print", place(P.sector("left"), q[0] - 180, a))
             add("stop_screw_left", "steel", place(P.stop_screw("left"), q[0] - 180, a))
+            add("anchor_screws_left", "steel", place(P.anchor_screws("left"), q[0] - 180, a))
             add("cable_sector_left", "cable",
                 place(P.cable_on_sector(180 - q[0]).mirror([1, 0, 0]), 0, a))
         add_link(add, f"link_proximal_{side}", P.link_proximal(), q[i], a)
@@ -451,6 +453,10 @@ def main():
     manifest = {
         "pose": dict(handle_mm=list(Pm), q_deg=list(q), elbows_mm=B.tolist(), distal_deg=phi),
         "exploded_view_dir": EXPLODED_VIEW_DIR.tolist(),
+        # each anchor post of the right sector and the rim end its cable comes from, world frame
+        "anchors_right_mm": [[list(A["right"] + np.array(P.polar(math.hypot(*xy), math.degrees(math.atan2(xy[1], xy[0])) + q[1]))),
+                              list(A["right"] + np.array(P.polar(P.SECTOR_R, a_end + q[1])))]
+                             for xy, a_end in zip(P._anchor_points(), P._arc_limits_right())],
         "scenes": {
             "assembly": export_scene("asm", items, build / "assembly"),
             "exploded_joint": export_scene("exp", exploded_joint(), build / "assembly"),

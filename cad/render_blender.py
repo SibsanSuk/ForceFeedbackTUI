@@ -206,7 +206,7 @@ def main():
     lights()
 
     # ---------------- assembly views
-    asm, _ = import_scene(man["scenes"]["assembly"], product, "assembly")
+    asm, asm_objs = import_scene(man["scenes"]["assembly"], product, "assembly")
     table = bpy.data.materials.new("table")
     table.use_nodes = True
     table.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.70, 0.70, 0.69, 1)
@@ -237,6 +237,20 @@ def main():
     camera((0.15, -0.06, 0.055), (1, 0, 0), 1.0, ortho=0.30)
     render(OUT / "capstan_side.jpg")
     remove_camera()
+    # both anchor posts of the right sector: cable from the rim end, turns, M3 screw.
+    # Colour-coded materials here, so the black cable shows against the printed parts.
+    for ob, e in asm_objs:
+        ob.data.materials[0] = mats[e["material"]]
+    joint = Vector((0.15, 0.0, 0.0))
+    for k, (post, rim) in enumerate(man["anchors_right_mm"]):
+        p, r = Vector((*post, 0)) * MM, Vector((*rim, 0)) * MM
+        out = (p + r) / 2 - joint
+        out.z = 0
+        camera(((p.x + r.x) / 2, (p.y + r.y) / 2, 0.094), tuple(out.normalized() + Vector((0, 0, 1.1))), 0.14, lens=50)
+        render(OUT / f"cable_anchor_{'ab'[k]}.jpg")
+        remove_camera()
+    for ob, e in asm_objs:
+        ob.data.materials[0] = product[e["material"]]
     bpy.ops.wm.save_as_mainfile(filepath=str(BUILD / "assembly.blend"))
 
     # ---------------- exploded base joint, seen from the +x side
