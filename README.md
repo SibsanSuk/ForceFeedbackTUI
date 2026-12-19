@@ -24,6 +24,7 @@
 | [cad/parts.py](cad/parts.py) [cad/build.py](cad/build.py) [cad/checks.py](cad/checks.py) | สคริปต์สร้างชิ้นส่วนจากพารามิเตอร์ และตรวจการชน การพิมพ์ และความเค้น |
 | [cad/render_blender.py](cad/render_blender.py) | สคริปต์ render ด้วย Blender |
 | [sim/](sim/) | จำลองจลนศาสตร์ five-bar หาขนาดแขน คำนวณ capstan |
+| [docs/sim](docs/sim/README.md) | หน้าเว็บทุกหน้าที่ทำระหว่างออกแบบ เช่นหน้าลองจับ gimbal และภาพทางเดินสาย capstan เก็บทุกรุ่น |
 
 ## รัน
 ```bash

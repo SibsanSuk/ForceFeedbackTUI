@@ -50,7 +50,7 @@
 
 ![gimbal เปิดฝาครอบ เห็นแม่เหล็กและบอร์ดทั้งสามแกน](../../docs/img/desk_gimbal_open.jpg)
 
-หน้าเว็บ three.js (ตามรูปทรง d3) สำหรับลองลากแท่งจับด้วยนิ้วหรือเมาส์ และดูมุม encoder กับตัวหยุดของแต่ละแกน อยู่ที่ [docs/sim/desk_gimbal.html](../../docs/sim/desk_gimbal.html) เปิดในเบราว์เซอร์ที่ต่ออินเทอร์เน็ตได้ (โหลด three.js จาก jsdelivr)
+หน้าเว็บ three.js (ตามรูปทรง d3) สำหรับลองลากแท่งจับด้วยนิ้วหรือเมาส์ และดูมุม encoder กับตัวหยุดของแต่ละแกน อยู่ที่ [docs/sim/desk_gimbal.html](../../docs/sim/desk_gimbal.html) รุ่นของ d2 และหน้าเว็บอื่นอยู่ใน [docs/sim](../../docs/sim/README.md) เปิดในเบราว์เซอร์ที่ต่ออินเทอร์เน็ตได้ (โหลด three.js จาก jsdelivr)
 
 ## สปริงชดเชยน้ำหนัก (d4)
 
