@@ -25,7 +25,7 @@ import numpy as np
 from manifold3d import CrossSection, Manifold
 
 SEG = 96  # circle segments
-VERSION = "r4"   # bump whenever any STL changes; build.py writes to versions/<VERSION>/
+VERSION = "r5"   # bump whenever any STL changes; build.py writes to versions/<VERSION>/
 MATERIAL = "PLA"
 
 # ---------------------------------------------------------------- mechanism (from sim/design.json)
@@ -119,6 +119,38 @@ END_HOUSING_D = 40.0  # handle-joint bearing housing (room for the caster leg sc
 HANDLE_D = 34.0       # hot-stick stand-in: printed grip, same OD as 1 inch PVC pipe (34 mm)
 M8_HEAD_D, M8_HEAD_H = 13.5, 5.5
 
+# ---------------------------------------------------------------- electronics bay (r5)
+# One tray between the two joint bases. Dovetail keys on its floor drop into sockets in the
+# slabs, so the 300 mm joint spacing and the squareness come from the prints, and the tray
+# flanges go under the same M5 screws that hold the joint bases down.
+FIT = 0.2                            # clearance per side between printed parts
+SLAB_HALF, SLAB_T = 45.0, 8.0        # joint_base slab
+BAY_GAP = BASE_D / 2 - SLAB_HALF     # 105: half the gap between the two slabs
+BAY_X = BASE_D / 2 - 30.0 - 0.5      # 119.5: outer half width, 0.5 mm from the tower faces
+BAY_Y = (-(CAPSTAN_C + 42.0) + FIT, 45.0 - FIT)
+BAY_WALL = 2.4                       # six 0.4 mm lines
+BAY_FLOOR = 3.0
+BAY_TOP = 72.0                       # top of the lid rails, below the sector plates
+LID_T = 2.4
+LID_Z = BAY_TOP - 0.5 - LID_T - 0.1  # underside of the lid
+KEY_Y = (10.0, -120.0)               # dovetail keys, y of each
+KEY_ROOT, KEY_TIP, KEY_LEN = 10.0, 16.0, 6.0
+# boards (VERIFY every size on the real board before printing the tray)
+PCB_T = 1.6
+BOARD_Z = 31.0                       # underside of every PCB: room for the BTS7960 heatsink below
+BTS_PCB = (50.0, 50.0)               # BTS7960 (IBT-2) driver, heatsink down
+BTS_AT = ((-55.0, -40.0), (55.0, -40.0))
+ESP_PCB = (28.0, 55.0)               # ESP32 DevKit, USB toward the rear wall
+ESP_AT = (-60.0, BAY_Y[0] + BAY_WALL + 3.0 + ESP_PCB[1] / 2)
+ESTOP_HOLE_D = 22.3                  # 22 mm panel e-stop in the rear wall
+ESTOP_Z = 40.0
+DC_HOLE_D, DC_AT = 12.0, (60.0, 30.0)   # panel DC socket (x, z) in the rear wall
+SNAP_T, SNAP_BARB = 1.6, 1.0         # board snap blade thickness and barb
+# drum guard: a hood over the drum and the point where the cable runs onto it
+GUARD_X = 20.0                       # half width
+GUARD_ROOF_Z = (102.0, 104.0)
+GUARD_LEG_T, GUARD_BARB = 2.2, 1.5
+
 
 # ================================================================ helpers
 def box(x0, x1, y0, y1, z0, z1) -> Manifold:
@@ -189,7 +221,7 @@ def joint_base() -> Manifold:
     Joint axis at the origin, motor axis at (0, -CAPSTAN_C)."""
     C = CAPSTAN_C
     top0 = TOWER_H - 5.0
-    s = box(-45, 45, -(C + 42), 45, 0, 8)                       # slab
+    s = box(-SLAB_HALF, SLAB_HALF, -(C + 42), 45, 0, SLAB_T)    # slab
     s += box(-30, 30, -30, 30, 0, TOWER_H)                      # bearing tower
     s += box(-29, 29, -C - 29, -C + 29, 0, TOWER_H)             # motor tower
     for sx in (-1, 1):                                          # side webs tie the towers together
@@ -216,7 +248,29 @@ def joint_base() -> Manifold:
         cut += cyl(2.2, top0 - 1, TOWER_H + 1, x=sx * M775_HOLE_SPACING / 2, y=-C)   # M4 to motor
     for hx, hy in BASE_HOLES:
         cut += cyl(2.8, -1, 9, x=hx, y=hy)                      # M5 to the board
+    for ky in KEY_Y:                                            # dovetail sockets on both x faces
+        sock = _key(-1, SLAB_T + 1, grow=FIT + 0.05).translate([-BASE_D / 2, ky, 0])
+        cut += sock + sock.mirror([1, 0, 0])
     return s - cut
+
+
+def _key(z0: float, z1: float, grow: float = 0.0) -> Manifold:
+    """Dovetail key on the +x edge of the bay floor, in the world frame at y = 0: 10 mm wide
+    at the root, 16 mm at the tip, so it only goes in from above. `grow` makes the socket."""
+    x0 = BAY_GAP - FIT
+    r, t = KEY_ROOT / 2 + grow, KEY_TIP / 2 + grow
+    pts = [(x0 - 1, -r), (x0, -r), (x0 + KEY_LEN + grow, -t), (x0 + KEY_LEN + grow, t), (x0, r), (x0 - 1, r)]
+    return CrossSection([pts]).extrude(z1 - z0).translate([0, 0, z0])
+
+
+def prism_y(pts_xz, y0: float, y1: float) -> Manifold:
+    """Polygon given in (x, z), swept along y."""
+    return CrossSection([pts_xz]).extrude(y1 - y0).rotate([90, 0, 0]).translate([0, y1, 0])
+
+
+def prism_x(pts_yz, x0: float, x1: float) -> Manifold:
+    """Polygon given in (y, z), swept along x."""
+    return CrossSection([pts_yz]).extrude(x1 - x0).rotate([90, 0, 0]).rotate([0, 0, 90]).translate([x0, 0, 0])
 
 
 BASE_HOLES = [(sx * 38, y) for sx in (-1, 1) for y in (38, -CAPSTAN_C / 2, -(CAPSTAN_C + 35))]
@@ -347,6 +401,10 @@ def sector(side: str = "right") -> Manifold:
         hx, hy = polar(0.6 * SECTOR_R, mid + k * 29)
         cut += cyl(14, z0 - 1, z1 + 1, hx, hy)
     s = s - cut
+    # side mark on the socket roof: one dot = left, two dots = right (same marks on the lid)
+    zt = LEV_A["top"]
+    for mx in ((48.0, 56.0) if side == "right" else (52.0,)):
+        s -= cyl(2.0, zt - 0.6, zt + 1, mx, 0.0)
     return s.mirror([1, 0, 0]) if side == "left" else s
 
 
@@ -519,6 +577,156 @@ def link_distal(lev: dict = None) -> list[Manifold]:
 HANDLE_LEN = 180.0
 
 
+# ================================================================ electronics bay and guards (r5)
+def _nest(cx: float, cy: float, size) -> Manifold:
+    """Four corner posts carry a PCB at BOARD_Z and locate it; two snap blades on the x
+    sides hold it down. The blades bend between layers, so they are long and thin."""
+    hw, hd = size[0] / 2 + 0.3, size[1] / 2 + 0.3
+    zt = BOARD_Z + PCB_T + 0.3
+    s = Manifold()
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            xs = sorted((sx * (hw - 3.5), sx * (hw + 2.0)))
+            ys = sorted((sy * (hd - 3.5), sy * (hd + 2.0)))
+            s += box(xs[0], xs[1], ys[0], ys[1], BAY_FLOOR - 0.1, BOARD_Z + 3.0)
+    s -= box(-hw, hw, -hd, hd, BOARD_Z, BOARD_Z + 4.0)                   # the board itself
+    blade = box(hw, hw + SNAP_T, -4.0, 4.0, BAY_FLOOR - 0.1, zt + 1.5)
+    blade += prism_y([(hw, zt), (hw, zt + 1.5), (hw - SNAP_BARB, zt)], -4.0, 4.0)
+    s += blade + blade.mirror([1, 0, 0])
+    return s.translate([cx, cy, 0])
+
+
+def ebox_tray() -> Manifold:
+    """Electronics bay and the bridge between the two joint bases, one print, world frame.
+    Floor between the slabs, flanges on top of the slabs under the joint-base screws,
+    dovetail keys in the slab edges, rear wall with the e-stop, DC socket and USB opening."""
+    y0, y1 = BAY_Y
+    g = BAY_GAP - FIT
+    zf = SLAB_T + FIT                                   # underside of the flanges
+    wi = BAY_X - BAY_WALL                               # inner face of the side walls
+    s = box(-BAY_X, BAY_X, y0, y1, 0, BAY_FLOOR)                            # floor
+    for sx in (-1, 1):
+        xs = sorted((sx * (g - 5.0), sx * BAY_X))
+        s += box(xs[0], xs[1], y0, y1, 0, 12.0)                              # rail + flange
+        xs = sorted((sx * wi, sx * BAY_X))
+        s += box(xs[0], xs[1], y0, y1, 0, BAY_TOP)                           # side wall
+    s += box(-BAY_X, BAY_X, y1 - BAY_WALL, y1, 0, LID_Z - 0.1)              # front wall
+    s += box(-BAY_X, BAY_X, y0, y0 + BAY_WALL, 0, BAY_TOP)                  # rear wall
+    # lid rails: 45 deg, on both sides and at the rear
+    rail = prism_y([(wi, LID_Z - 0.1), (wi, BAY_TOP), (wi - 2.5, BAY_TOP), (wi - 2.5, BAY_TOP - 0.5)], y0, y1)
+    s += rail + rail.mirror([1, 0, 0])
+    yr = y0 + BAY_WALL
+    s += prism_x([(yr, LID_Z - 0.1), (yr + 2.5, BAY_TOP - 0.5), (yr + 2.5, BAY_TOP), (yr, BAY_TOP)], -wi, wi)
+    for cx, cy in BTS_AT:
+        s += _nest(cx, cy, BTS_PCB)
+    s += _nest(*ESP_AT, ESP_PCB)
+    # everything above sits on the table between the slabs or on top of the slabs
+    cut = Manifold()
+    for sx in (-1, 1):
+        xs = sorted((sx * g, sx * (BAY_X + 1)))
+        cut += box(xs[0], xs[1], y0 - 1, y1 + 1, -1, zf)
+        for _, hy in BASE_HOLES[:3]:                                         # M5, shared with joint_base
+            cut += cyl(2.8, zf - 1, 13, sx * (BASE_D / 2 - 38.0), hy)
+        for wy in (0.0, -(CAPSTAN_C - 10.0)):                                # wire slots: encoder, motor
+            xs = sorted((sx * (wi - 3.5), sx * (BAY_X + 1)))
+            cut += box(xs[0], xs[1], wy - 4.0, wy + 4.0, 14.0, BAY_TOP + 1)
+    cut += hcyl(ESTOP_HOLE_D / 2, 12, "y", (0.0, y0, ESTOP_Z))
+    cut += hcyl(DC_HOLE_D / 2, 12, "y", (DC_AT[0], y0, DC_AT[1]))
+    zu = BOARD_Z + PCB_T + 1.5                                               # USB plug
+    cut += box(ESP_AT[0] - 6.5, ESP_AT[0] + 6.5, y0 - 1, y0 + BAY_WALL + 1, zu - 4.5, zu + 4.5)
+    s -= cut
+    for ky in KEY_Y:
+        k = _key(0, SLAB_T).translate([0, ky, 0])
+        s += k + k.mirror([1, 0, 0])
+    return s
+
+
+LID_HALF = BAY_X - BAY_WALL - 0.4          # half width of the lid underside
+LATCH_W, LATCH_ROOT_Y = 6.0, 5.0           # half width of the latch finger, y of its root
+
+
+def ebox_lid() -> Manifold:
+    """Sliding lid: goes in from the front under the 45 deg rails and stops under the rear
+    rail. A finger cut into the lid carries a bump that drops behind the front wall; lift
+    the finger tip to pull the lid out. Printed flat with the top face on the bed."""
+    y0, y1 = BAY_Y
+    z0, z1 = LID_Z, LID_Z + LID_T
+    yr = y0 + BAY_WALL + 0.4
+    low = box(-LID_HALF, LID_HALF, yr, y1, z0, z0 + 0.01)
+    e = LID_T - 0.03                                    # just under 45 deg
+    top = box(-LID_HALF + e, LID_HALF - e, yr + e, y1, z1 - 0.01, z1)
+    s = Manifold.hull(low + top)
+    for sx in (-1, 1):                                                       # slots around the finger
+        xs = sorted((sx * LATCH_W, sx * (LATCH_W + 1.2)))
+        s -= box(xs[0], xs[1], LATCH_ROOT_Y, y1 + 1, z0 - 1, z1 + 1)
+    s += box(-LATCH_W, LATCH_W, y1 - 0.1, y1 + 6.0, z0, z1)                  # finger tip to lift
+    yi = y1 - BAY_WALL - 0.3                                                 # catches the front wall
+    s += prism_x([(yi - 3.0, z0 + 0.01), (yi - 1.0, z0 - 1.3), (yi, z0 - 1.3), (yi, z0 + 0.01)], -5.0, 5.0)
+    for cx, cy in BTS_AT:                                                    # vents over the drivers
+        for k in range(-2, 3):
+            s -= box(cx + 8 * k - 1.5, cx + 8 * k + 1.5, cy - 22, cy + 22, z0 - 1, z1 + 1)
+    for sx, n in ((-1, 1), (1, 2)):                                          # side marks, see sector()
+        for k in range(n):
+            s -= cyl(2.0, z1 - 0.6, z1 + 1, sx * (100.0 - 8.0 * k), y0 + 20.0)
+    return s
+
+
+def drum_guard() -> Manifold:
+    """Hood over the drum, in the motor frame (motor axis at the origin). It stands on the
+    rear half of the motor tower, sits over the two motor screw heads, and a leg down the
+    back of the tower snaps into the top of the back window. Printed on its back."""
+    gx = GUARD_X
+    yb = -29.0                                           # back face of the motor tower
+    ybk = yb - 0.3 - GUARD_LEG_T                          # back face of the guard
+    s = box(-gx, gx, yb, 4.0, TOWER_H + 0.2, 86.0)                           # foot on the tower top
+    s += box(-gx, gx, ybk, 4.0, 86.0, GUARD_ROOF_Z[1])                       # body
+    for sx in (-1, 1):                                                       # foot down to the print bed
+        xs = sorted((sx * 7.0, sx * gx))
+        s += box(xs[0], xs[1], ybk, yb, TOWER_H + 0.2, 86.0)
+    s += box(-gx, gx, ybk, 22.0, *GUARD_ROOF_Z)                              # roof over the rim
+    cut = box(-11.5, 11.5, -12.0, 5.0, 86.0, GUARD_ROOF_Z[0])                # room for the drum
+    cut += box(-10.5, 10.5, -10.5, 5.0, TOWER_H, 86.01)                      # ... and its collar
+    for sx in (-1, 1):                                                       # motor screw heads
+        cut += cyl(4.2, TOWER_H, TOWER_H + 5.0, sx * M775_HOLE_SPACING / 2, 0.0)
+    # leg: part of the back plate, freed by two slots and a gap in front of it
+    z_free = 97.0
+    for sx in (-1, 1):
+        xs = sorted((sx * 6.0, sx * 7.0))
+        cut += box(xs[0], xs[1], ybk - 1, yb, 85.0, z_free)
+    cut += box(-7.0, 7.0, ybk + GUARD_LEG_T, yb + 0.6, 85.0, z_free)
+    s -= cut
+    z_win = TOWER_H - 5.0 - 9.0                           # top of the back window, 66
+    leg = box(-6.0, 6.0, ybk, ybk + GUARD_LEG_T, z_win - 4.5, 86.0)
+    yl = ybk + GUARD_LEG_T
+    leg += prism_x([(yl, z_win - 0.3), (yl, z_win - 3.8), (yl + GUARD_BARB, z_win - 2.0), (yl + GUARD_BARB, z_win - 0.3)],
+                   -6.0, 6.0).translate([0, 0, 0])
+    return s + leg
+
+
+def motor_screws() -> Manifold:
+    """Heads of the two M4 screws that hold the motor, on top of the motor tower (bought)."""
+    h = M775_HOLE_SPACING / 2
+    return cyl(3.5, TOWER_H, TOWER_H + 4.0, -h, 0.0) + cyl(3.5, TOWER_H, TOWER_H + 4.0, h, 0.0)
+
+
+def estop_model() -> Manifold:
+    y0 = BAY_Y[0]
+    m = hcyl(20.0, 14.0, "y", (0.0, y0 - 25.0, ESTOP_Z)) + hcyl(14.0, 18.0, "y", (0.0, y0 - 9.0, ESTOP_Z))
+    return m + hcyl(11.0, 45.0, "y", (0.0, y0 + 22.5, ESTOP_Z))
+
+
+def bts_model(cx, cy):
+    """(pcb, heatsink) of a BTS7960 driver, heatsink down."""
+    pcb = board(*BTS_PCB, PCB_T, BOARD_Z) + board(40, 10, 12, BOARD_Z + PCB_T).translate([0, 15, 0])
+    sink = board(40, 40, BOARD_Z - 8.0, 8.0)
+    return pcb.translate([cx, cy, 0]), sink.translate([cx, cy, 0])
+
+
+def esp_model() -> Manifold:
+    return board(*ESP_PCB, PCB_T + 3.0, BOARD_Z).translate([ESP_AT[0], ESP_AT[1], 0])
+
+
+
 def handle_grip() -> Manifold:
     """Printed hot-stick stand-in, 34 mm like 1 inch PVC pipe so either fits the socket."""
     z0 = LEV_C["top"] + 4.0
@@ -551,6 +759,9 @@ PRINTED = {
     "end_pin": (end_pin, 1, False),
     "caster_leg": (caster_leg, 1, True),
     "handle_grip": (handle_grip, 1, True),
+    "ebox_tray": (ebox_tray, 1, False),
+    "ebox_lid": (ebox_lid, 1, True),
+    "drum_guard": (drum_guard, 2, [90, 0, 0]),      # on its back
 }
 
 
@@ -618,7 +829,10 @@ def cable_on_drum() -> Manifold:
     return m
 
 
-def base_plate(width=540.0, y0=-260.0, y1=60.0) -> Manifold:
+BOARD_W, BOARD_Y = 410.0, (-190.0, 55.0)      # mounting board, was 540 x 320 up to r4
+
+
+def base_plate(width=BOARD_W, y0=BOARD_Y[0], y1=BOARD_Y[1]) -> Manifold:
     return box(-width / 2, width / 2, y0, y1, -PLATE_T, 0)
 
 

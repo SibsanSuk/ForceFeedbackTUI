@@ -85,7 +85,11 @@ def base_joint_parts(q_deg: float, extra=()):
     m = (0.0, -P.CAPSTAN_C)
     rot = lambda s: s.rotate([0, 0, q_deg])
     fixed = [("joint_base", P.joint_base()), ("drum", P.drum().translate([m[0], m[1], 0])),
-             ("motor", P.motor_775().translate([m[0], m[1], 0])), ("shaft_spacer", P.shaft_spacer())]
+             ("motor", P.motor_775().translate([m[0], m[1], 0])), ("shaft_spacer", P.shaft_spacer()),
+             ("motor_screws", P.motor_screws().translate([m[0], m[1], 0])),
+             ("drum_guard", P.drum_guard().translate([m[0], m[1], 0])),
+             ("ebox_tray", P.ebox_tray().translate([-P.BASE_D / 2, 0, 0])),
+             ("ebox_lid", P.ebox_lid().translate([-P.BASE_D / 2, 0, 0]))]
     moving = [("sector", rot(P.sector("right"))), ("link_proximal_a", rot(P.link_proximal()[0])),
               ("stop_screw", rot(P.stop_screw("right")))]
     return fixed, moving
@@ -131,6 +135,25 @@ def must_collide() -> list:
         add(f"joint turned {over:.0f} deg past its range", hit > 2.0,
             f"shared volume {hit:.1f} mm3 (stop nut against the block)" if hit > 2.0
             else "NOT blocked: there is no mechanical end stop")
+    # r5: the keys, the lid and the guard have to hold in the directions they are meant to
+    base = P.joint_base()
+    tray = P.ebox_tray().translate([-P.BASE_D / 2, 0, 0])      # in the right joint frame
+    for dx, dy in ((0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5)):
+        v = (base ^ tray.translate([dx, dy, 0])).volume()
+        add(f"tray shifted {dx:+.1f}, {dy:+.1f} mm against a joint base", v > 0.05,
+            f"shared volume {v:.2f} mm3 (dovetail keys)")
+    tray0, lid = P.ebox_tray(), P.ebox_lid()
+    for name, d in (("lifted 1 mm", (0, 0, 1.0)), ("pulled 1 mm to the front", (0, 1.0, 0)),
+                    ("pushed 1 mm further in", (0, -1.0, 0)), ("shifted 1 mm sideways", (1.0, 0, 0))):
+        v = (tray0 ^ lid.translate(list(d))).volume()
+        add(f"lid {name}", v > 0.05, f"shared volume {v:.2f} mm3 (rails and latch)")
+    m = [0.0, -P.CAPSTAN_C, 0.0]
+    fixed = base + P.motor_screws().translate(m)
+    guard = P.drum_guard().translate(m)
+    for name, d in (("lifted 2 mm", (0, 0, 2.0)), ("shifted 1.5 mm sideways", (1.5, 0, 0)),
+                    ("pushed 1.5 mm to the front", (0, 1.5, 0)), ("pushed 1.5 mm to the back", (0, -1.5, 0))):
+        v = (fixed ^ guard.translate(list(d))).volume()
+        add(f"drum guard {name}", v > 0.05, f"shared volume {v:.2f} mm3 (snap leg and screw heads)")
     return out
 
 
@@ -168,4 +191,15 @@ def stress_report() -> list:
     for f in (10.0, 100.0):
         add("handle grip tube at the socket rim", f"{f:.0f} N sideways at the top of the grip",
             f * lever * (do / 2) / I, PLA_ACROSS, "between layers (grip printed upright)")
+    # r5 snap features: strain of a cantilever, 1.5 * t * d / L^2, turned into stress with E
+    E = 3300.0
+    def snap(what, t, d, L, allow, direction):
+        add(what, f"bent {d:.1f} mm while it snaps in, {L:.0f} mm long, {t:.1f} mm thick",
+            E * 1.5 * t * d / L ** 2, allow, direction)
+    snap("board snap blade in the tray", P.SNAP_T, P.SNAP_BARB, P.BOARD_Z + P.PCB_T + 0.3 - P.BAY_FLOOR,
+         PLA_ACROSS, "between layers (blade printed upright)")
+    snap("latch finger of the lid", P.LID_T, 1.3, P.BAY_Y[1] - P.BAY_WALL - 0.3 - P.LATCH_ROOT_Y,
+         PLA_ALONG, "along the strands (lid printed flat)")
+    snap("snap leg of the drum guard", P.GUARD_LEG_T, P.GUARD_BARB, 97.0 - (P.TOWER_H - 14.0),
+         PLA_ALONG, "along the strands (guard printed on its back)")
     return rows

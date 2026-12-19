@@ -55,7 +55,7 @@ def main():
             view(axes[1], seg, 0, 2, ext, "from the front (x right, z up), bed at the bottom")
             fig.suptitle(f"ForceFeedbackTUI {P.VERSION}   {name}.stl   x{qty}   {P.MATERIAL}   "
                          f"{ext[0]:.1f} x {ext[1]:.1f} x {ext[2]:.1f} mm"
-                         f"{'   (printed upside down from its working pose)' if flip else ''}", fontsize=10)
+                         f"{'   (printed upside down from its working pose)' if flip is True else '   (turned onto its back for printing)' if flip else ''}", fontsize=10)
             fig.text(0.5, 0.02, "Sizes in mm, from the model. Not a test print. Hidden edges are drawn too.",
                      ha="center", fontsize=7)
             pdf.savefig(fig)

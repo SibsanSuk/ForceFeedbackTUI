@@ -239,6 +239,20 @@ def main():
     cam = camera((0.04, 0.0, 0.047), (0, -1, 0), 1.0, ortho=0.215)
     draw_leaders(objs, cam, 0.0042)
     render(OUT / "encoder_cutaway.jpg")
+    clear_labels()
+    remove_camera()
+
+    # ---------------- r5: base unit with the lid pulled out and one guard lifted
+    cut.hide_render = True
+    import_scene(man["scenes"]["bay_open"], mats, "bay_open")
+    camera((0.0, -0.03, 0.03), (-0.35, 1.0, 1.05), 0.75, lens=50)
+    render(OUT / "base_unit_open.jpg")
+    remove_camera()
+    camera((0.0, -0.09, 0.04), (0.5, -1.0, 0.6), 0.75, lens=50)
+    render(OUT / "base_unit_rear.jpg")
+    remove_camera()
+    camera((0.0, -0.07, 0.0), (0, 0, 1), 1.0, ortho=0.46)
+    render(OUT / "base_unit_top.jpg")
 
 
 main()

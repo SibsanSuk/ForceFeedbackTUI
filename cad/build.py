@@ -67,13 +67,15 @@ def export_printables():
     report = {}
     for name, (fn, qty, flip) in P.PRINTED.items():
         m = fn()
-        if flip:
-            m = m.rotate([180, 0, 0])
+        if flip:                                  # True = upside down, or a rotation [x, y, z]
+            m = m.rotate([180, 0, 0] if flip is True else flip)
         tm = to_trimesh(m)
         tm.apply_translation(-tm.bounds[0] * [0, 0, 1] - [*tm.bounds.mean(axis=0)[:2], 0])
         assert tm.is_watertight, name
         tm.export(out / f"{name}.stl")
-        report[name] = dict(quantity=qty, printed_upside_down=flip, **C.print_report(name, tm))
+        report[name] = dict(quantity=qty, printed_upside_down=flip is True,
+                            print_rotation=[180, 0, 0] if flip is True else (flip or [0, 0, 0]),
+                            **C.print_report(name, tm))
     print(f"\nPrinted parts {P.VERSION}, in print orientation "
           "(size, ceilings, slopes over 45 deg, bed contact; * = brim advised):")
     for name, r in report.items():
@@ -150,6 +152,8 @@ def assembly(p_mm=RENDER_POSE):
         add(f"motor_775_{side}", "motor", place(P.motor_775(), 0, mxy))
         add(f"drum_{side}", "print2", place(P.drum(), 0, mxy))
         add(f"cable_drum_{side}", "cable", place(P.cable_on_drum(), 0, mxy))
+        add(f"drum_guard_{side}", "print2", place(P.drum_guard(), 0, mxy))
+        add(f"motor_screws_{side}", "steel", place(P.motor_screws(), 0, mxy))
         # elbow
         add(f"elbow_bearing_{side}", "print", place(P.elbow_bearing(), q[i], B[i]))
         for z in (P.LEV_A["floor"], P.LEV_A["top"] - P.BRG_W):
@@ -169,12 +173,42 @@ def assembly(p_mm=RENDER_POSE):
     add("caster_leg", "print", place(P.caster_leg(), phi[0], Pm))
     add("ball_unit", "steel", place(P.ball_unit(), 0, Pm))
     add("handle_grip", "handle", place(P.handle_grip(), 0, Pm))
-    # electronics, placeholders between the two bases
-    add("bts7960_left", "pcb", place(P.board(50, 50, 40), 0, (-60, -120)))
-    add("bts7960_right", "pcb", place(P.board(50, 50, 40), 0, (60, -120)))
-    add("esp32", "pcb2", place(P.board(55, 28, 12), 0, (0, -40)))
-    add("e_stop", "estop", place(P.cyl(20, 0, 30) + P.cyl(14, 30, 45), 0, (0, -215)))
+    for name, mat, m in electronics_bay():
+        add(name, mat, m)
     return items, (q, B, Pm, phi)
+
+
+def electronics_bay(lid=True):
+    """Tray, lid and the bought parts inside it (placeholders), world frame."""
+    out = [("ebox_tray", "print3", P.ebox_tray())]
+    if lid:
+        out.append(("ebox_lid", "print4", P.ebox_lid()))
+    for side, at in zip(("left", "right"), P.BTS_AT):
+        pcb, sink = P.bts_model(*at)
+        out += [(f"bts7960_{side}", "pcb", pcb), (f"bts7960_sink_{side}", "alu", sink)]
+    out.append(("esp32", "pcb2", P.esp_model()))
+    out.append(("e_stop", "estop", P.estop_model()))
+    return out
+
+
+def bay_open():
+    """The base unit without the moving parts and with the lid pulled out to the front,
+    to show what locks into what."""
+    items = [("base_board", "plywood", P.base_plate())]
+    for side in ("left", "right"):
+        a = A[side]
+        mxy = a + P.CAPSTAN_C * np.array([0, -1])
+        items.append((f"joint_base_{side}", "print", place(P.joint_base(), 0, a)))
+        items.append((f"motor_775_{side}", "motor", place(P.motor_775(), 0, mxy)))
+        items.append((f"drum_{side}", "print2", place(P.drum(), 0, mxy)))
+        items.append((f"motor_screws_{side}", "steel", place(P.motor_screws(), 0, mxy)))
+        lift = 0.0 if side == "left" else 45.0
+        items.append((f"drum_guard_{side}", "print2", place(P.drum_guard(), 0, mxy).translate([0, 0, lift])))
+    for name, mat, m in electronics_bay():
+        if name == "ebox_lid":
+            m = m.translate([0, 150.0, 0])
+        items.append((name, mat, m))
+    return items
 
 
 EXPLODED_VIEW_DIR = np.array([1.0, -0.12, 0.22])      # from the scene towards the camera
@@ -380,7 +414,7 @@ def link_stiffness():
 
 def drill_template(path: Path):
     """1:1 SVG of the plate with every hole, for printing on A3 sheets or for a CNC shop."""
-    w, y0, y1 = 540.0, -260.0, 60.0
+    w, (y0, y1) = P.BOARD_W, P.BOARD_Y
     holes = []
     for side, a in A.items():
         for hx, hy in P.BASE_HOLES:
@@ -397,7 +431,7 @@ def drill_template(path: Path):
     for side, a in A.items():
         el.append(f'<text x="{X(a[0]) + 6:.1f}" y="{Y(a[1]) - 6:.1f}" font-size="5">{side} joint axis</text>')
         el.append(f'<text x="{X(a[0]) + 6:.1f}" y="{Y(-P.CAPSTAN_C) - 6:.1f}" font-size="5">{side} motor axis</text>')
-    el.append(f'<text x="5" y="{y1 - y0 - 5}" font-size="6">ForceFeedbackTUI base plate 1:1, 540 x 320 mm, 12 mm plywood or any flat board. '
+    el.append(f'<text x="5" y="{y1 - y0 - 5}" font-size="6">ForceFeedbackTUI base plate 1:1, {w:.0f} x {y1 - y0:.0f} mm, 12 mm plywood or any flat board. '
               f'Joint axes 300 mm apart; motor axes {P.CAPSTAN_C:.1f} mm behind. Holes 5.5 mm. Front edge (workspace side) is at the top.</text>')
     el.append(f'<path d="M10 10h100" stroke="black" stroke-width="0.5"/><text x="10" y="18" font-size="5">100 mm (check the print scale)</text>')
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{y1 - y0}mm" '
@@ -421,6 +455,7 @@ def main():
             "assembly": export_scene("asm", items, build / "assembly"),
             "exploded_joint": export_scene("exp", exploded_joint(), build / "assembly"),
             "cutaway_encoder": export_scene("cut", cutaway_encoder(), build / "assembly"),
+            "bay_open": export_scene("bay", bay_open(), build / "assembly"),
         },
     }
     (build / "manifest.json").write_text(json.dumps(manifest, indent=1))
