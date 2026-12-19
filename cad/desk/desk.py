@@ -19,6 +19,8 @@ d2 puts a passive three-axis gimbal with three MT6701 encoders on the handle, so
 reads the stylus orientation as well (6 axes read, 3 axes of force), see gimbal_items().
 d3 widens the gimbal B axis from +-40 to +-70 deg: the A yoke plate sits above the inner
 yoke, the B bearings move into that plate, and the gimbal centre moves 50 mm further out.
+d4 adds a spring balance behind the rear plate for both base joints, see bal_lever() and
+bal_rail(): the motors no longer hold the weight of the arms all the time.
 """
 from __future__ import annotations
 
@@ -40,7 +42,7 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d3"
+VERSION = "d4"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
@@ -256,6 +258,9 @@ def chassis_rear() -> Manifold:
     for x, y in CH_SCREWS:
         cut += cyl(1.7, CH_SPLIT - 1, REAR[1] + 1, x, y) + cyl(3.0, REAR[1] - 3, REAR[1] + 1, x, y)
     cut += box(CH_X[0] + 10, CH_X[0] + 30, CH_Y[0] - 1, CH_Y[0] + WALL + 1, 30, REAR[0])   # wire exit
+    for i in range(2):
+        for x, y in BAL_MOUNTS[i]:
+            cut += cyl(1.25, REAR[1] - 5, REAR[1] + 1, x, y)                 # M3 for the balance rails, tapped
     return s - cut - chassis_feet_cut(CH_SPLIT, REAR[1])
 
 
@@ -716,7 +721,7 @@ def d_shaft(z0, z1) -> Manifold:
 
 def shaft(i, phi=0.0) -> Manifold:
     jx, jy = JOINTS[i]
-    return d_shaft(LAY_A[0] + 1, REAR[1] - 1).rotate([0, 0, phi]).translate([jx, jy, 0])
+    return d_shaft(LAY_A[0] + 1, LEV_HUB[1]).rotate([0, 0, phi]).translate([jx, jy, 0])   # d4: out the back for the lever
 
 
 def m8(xy, z_head, z_end) -> Manifold:
@@ -979,6 +984,239 @@ def yaw_shaft(theta=0.0) -> Manifold:
     return d_shaft(FLOOR + 3.5, PED_Z[1] - 2).rotate([0, 0, theta])
 
 
+
+# ================================================================ gravity balance (d4, behind the rear plate)
+# Each base joint gets a lever on the back end of its shaft. A braided line runs from an M4
+# pin in the lever, round a pulley (624 bearing in a printed tyre) and on to an extension
+# spring along the rail; the far end of the spring hooks on an M4 screw whose head sets the
+# preload. The pin goes in one of four holes on the lever, chosen from the measured spring
+# rate (table in checks.json, force.balance). The spring pulls the arm up hardest when the
+# arm is near level, where its weight pulls down hardest.
+BAL_HOLES = (20.0, 25.0, 30.0, 35.0)          # pin radius on the lever [mm]
+BAL_ALPHA = (-120.3, -52.9)                   # pin row angle from the link direction, per joint
+BAL_PULLEY = ((66.0, 172.0), (46.0, 362.0))   # pulley centre (plane x, y)
+BAL_R = 8.0                                   # radius of the line on the pulley
+BAL_EXIT = (0.0, 90.0)                        # angle on the pulley where the line leaves (it wraps CCW)
+BAL_DIR = ((0.0, 1.0), (-1.0, 0.0))           # then it runs up (lower joint) or to the left (upper joint)
+BAL_PILLAR = ((58.0, 186.0), (32.0, 356.0))   # post that holds the ear over the pulley
+BAL_MOUNTS = (((62.0, 205.0), (62.0, 300.0), (76.0, 162.0)), ((-60.0, 377.0), (-10.0, 377.0), (30.0, 377.0)))
+BAL_NOM = dict(k=(0.6, 0.6), a=(20.0, 30.0), L0=(17.7, 29.4), free=(50.0, 30.0))   # spring for the checks and pictures
+BAL_SCREW_L, BAL_HEAD = 20.0, 2.8             # M4 x 20 tension screw, head height
+LEV_Z, LEV_HUB, CORD_Z = (49.0, 56.0), (49.0, 60.0), 63.5
+TYRE_Z, TYRE_R = (61.0, 66.0), 10.0
+RAIL_Z = (REAR[1], REAR[1] + 5.0)
+EAR_Z = (67.0, 71.5)
+RAIL = (dict(x=(56.0, 80.0), y=(158.0, 348.0), block=dict(x=(64.0, 82.0), y=(336.0, 348.0))),
+        dict(x=(-90.0, 58.0), y=(350.0, 382.0), block=dict(x=(-90.0, -76.0), y=(361.0, 379.0))))
+CH_SCREW_ACCESS = (CH_X[0] + 7, CH_Y[1] - 7)  # chassis screw under the upper rail block
+
+
+def bal_pin_xy(i, phi, a):
+    jx, jy = JOINTS[i]
+    t = math.radians(phi + BAL_ALPHA[i])
+    return jx + a * math.cos(t), jy + a * math.sin(t)
+
+
+def bal_line(i, phi, a):
+    """Length of line from the pin to the point where it leaves the pulley [mm], the
+    tangent point and the wrap angle [rad]."""
+    px, py = bal_pin_xy(i, phi, a)
+    cx, cy = BAL_PULLEY[i]
+    d = math.hypot(px - cx, py - cy)
+    th = math.atan2(py - cy, px - cx) + math.acos(BAL_R / d)
+    w = (math.radians(BAL_EXIT[i]) - th) % (2 * math.pi)
+    return math.sqrt(d * d - BAL_R ** 2) + BAL_R * w, (cx + BAL_R * math.cos(th), cy + BAL_R * math.sin(th)), w
+
+
+def bal_exit(i):
+    cx, cy = BAL_PULLEY[i]
+    e = math.radians(BAL_EXIT[i])
+    return cx + BAL_R * math.cos(e), cy + BAL_R * math.sin(e)
+
+
+def bal_head_at(i):
+    """Distance from the exit point to the tension screw head (nominal spring at full stretch
+    plus 12 mm of line, which keeps the spring end clear of the pulley)."""
+    k, L0, free = BAL_NOM["k"][i], BAL_NOM["L0"][i], BAL_NOM["free"][i]
+    Lmax = max(bal_line(i, ph, BAL_NOM["a"][i])[0] for ph in np.linspace(*PHI[i], 41))
+    return 12.0 + free + (Lmax - L0)
+
+
+def bal_lever(i) -> Manifold:
+    """Link frame of joint i (axis at the origin, link along +x). D-bore with an M3 set screw
+    on the flat, four holes for the M3 pin; printed front face down."""
+    z0, z1 = LEV_Z
+    end = polar(BAL_HOLES[-1], BAL_ALPHA[i])
+    s = _bar((0.0, 0.0), 10.0, end, 6.0, z0, z1, bevel=1.0)
+    s += ccyl(9.0, LEV_HUB[0], LEV_HUB[1], top=0.8, bottom=0.8)
+    cut = d_bore(LEV_HUB[0] - 1, LEV_HUB[1] + 1) + hcyl(1.25, 12.0, "x", (7.0, 0.0, 58.0))
+    for a in BAL_HOLES:
+        x, y = polar(a, BAL_ALPHA[i])
+        cut += cyl(2.15, z0 - 1, z1 + 1, x, y) + cyl(3.8, z0 - 1, z0 + 4.4, x, y)       # M4 socket head
+    return s - cut
+
+
+def bal_pin(i, a) -> Manifold:
+    """M4 x 16 socket head from the front of the lever, a nut on the back and a second nut
+    above the line (link frame)."""
+    x, y = polar(a, BAL_ALPHA[i])
+    h0 = LEV_Z[0] + 0.2
+    m = cyl(3.5, h0, h0 + 4.0, x, y) + cyl(2.0, h0 + 4.0, h0 + 20.0, x, y)
+    nut = hexagon(7.0, LEV_Z[1], LEV_Z[1] + 3.2, x, y) + hexagon(7.0, CORD_Z + 1.5, CORD_Z + 4.7, x, y)
+    return m + (nut - cyl(2.0, LEV_Z[1] - 1, CORD_Z + 6, x, y))
+
+
+def bal_tyre() -> Manifold:
+    """Printed tyre pressed on a 624 bearing; the line runs in its groove (centre at the origin)."""
+    z0, z1 = TYRE_Z
+    rg = BAL_R - 0.25                                   # groove bottom; 45 deg sides print without support
+    h = TYRE_R - rg
+    s = cyl(TYRE_R, z0, CORD_Z - h) + Manifold.cylinder(h, TYRE_R, rg, P.SEG).translate([0, 0, CORD_Z - h])
+    s += Manifold.cylinder(h, rg, TYRE_R, P.SEG).translate([0, 0, CORD_Z]) + cyl(TYRE_R, CORD_Z + h, z1)
+    return s - cyl(6.5, z0 - 1, z1 + 1)
+
+
+def bal_rail(i) -> Manifold:
+    """Strip screwed to the back of the rear plate: the post under the pulley, the post for the
+    ear, and the block for the tension screw at the far end of the spring. Printed flat."""
+    r = RAIL[i]
+    z0, z1 = RAIL_Z
+    cx, cy = BAL_PULLEY[i]
+    s = bbox(*r["x"], *r["y"], z0, z1, r=3.0, top=0.8)
+    s += ccyl(4.5, z1 - 0.1, TYRE_Z[0], top=0.4, x=cx, y=cy)                  # on the inner race
+    px, py = BAL_PILLAR[i]
+    s += ccyl(4.0, z1 - 0.1, EAR_Z[0], top=0.4, x=px, y=py)
+    b = r["block"]
+    s += bbox(*b["x"], *b["y"], z0, CORD_Z + 11.5, r=2.0, top=1.0)
+    ex, ey = bal_exit(i)
+    cut = cyl(2.2, z0 - 1, TYRE_Z[0] + 1, cx, cy) + hexagon(7.3, z0 - 1, z0 + 3.0, cx, cy)    # M4 axle, head captive
+    cut += cyl(1.25, z1, EAR_Z[0] + 1, px, py)                                                 # M3 for the ear, tapped
+    if i == 0:
+        cut += hcyl(2.2, 40.0, "y", (ex, sum(b["y"]) / 2, CORD_Z))                          # M4 tension screw
+        yn = b["y"][0] + 4.0
+        cut += box(ex - 4.3, ex + 4.3, yn, yn + 3.5, CORD_Z - 4.3, CORD_Z + 20)               # M4 nut, dropped in
+    else:
+        cut += hcyl(2.2, 40.0, "x", (sum(b["x"]) / 2, ey, CORD_Z))
+        xn = b["x"][1] - 7.5
+        cut += box(xn, xn + 3.5, ey - 4.3, ey + 4.3, CORD_Z - 4.3, CORD_Z + 20)
+        cut += cyl(3.5, z0 - 1, CORD_Z + 20, *CH_SCREW_ACCESS)                               # hex key to the chassis screw
+    for x, y in BAL_MOUNTS[i]:
+        cut += cyl(1.7, z0 - 1, z1 + 1, x, y) + cyl(3.0, z1 - 3.0, z1 + 1, x, y)
+    return s - cut
+
+
+def bal_ear(i) -> Manifold:
+    """Holds the top of the pulley axle and screws to the post (plane frame)."""
+    cx, cy = BAL_PULLEY[i]
+    px, py = BAL_PILLAR[i]
+    s = Manifold.hull(ccyl(7.0, *EAR_Z, top=0.6, bottom=0.6, x=cx, y=cy) + ccyl(4.5, *EAR_Z, top=0.6, bottom=0.6, x=px, y=py))
+    s += cyl(4.5, TYRE_Z[1] + 0.0, EAR_Z[0] + 0.1, cx, cy)                     # on the inner race
+    cut = cyl(2.2, TYRE_Z[1] - 1, EAR_Z[1] + 1, cx, cy) + cyl(1.7, EAR_Z[0] - 1, EAR_Z[1] + 1, px, py)
+    cut += cyl(3.0, EAR_Z[1] - 2.0, EAR_Z[1] + 1, px, py)
+    return s - cut
+
+
+def bal_hardware(i) -> list:
+    """Fixed hardware: axle M4 x 30 (head captive in the rail) with its nyloc nut, the 624
+    bearing, and the tension screw M4 x 20 with its nut (plane frame)."""
+    cx, cy = BAL_PULLEY[i]
+    z0 = RAIL_Z[0]
+    axle = hexagon(7.0, z0 + 0.1, z0 + 2.9, cx, cy) + cyl(2.0, z0 + 2.9, z0 + 32.9, cx, cy)
+    axle += hexagon(7.0, EAR_Z[1], EAR_Z[1] + 5.0, cx, cy) - cyl(2.0, EAR_Z[1] - 1, EAR_Z[1] + 6, cx, cy)
+    axle += cyl(2.0, EAR_Z[1], z0 + 32.9, cx, cy)
+    brg = cyl(6.5, *TYRE_Z, cx, cy) - cyl(2.0, TYRE_Z[0] - 1, TYRE_Z[1] + 1, cx, cy)
+    ex, ey = bal_exit(i)
+    dx, dy = BAL_DIR[i]
+    h = bal_head_at(i)
+    hx, hy = ex + dx * h, ey + dy * h
+    screw = hexagon(7.0, -BAL_HEAD, 0.0) + cyl(2.0, 0.0, BAL_SCREW_L)
+    if i == 0:
+        b = RAIL[0]["block"]
+        nut = (hexagon(7.0, 0, 3.2) - cyl(2.0, -1, 5)).rotate([-90, 0, 0]).translate([ex, b["y"][0] + 4.15, CORD_Z])
+        screw = screw.rotate([-90, 0, 0]).translate([hx, hy + BAL_HEAD, CORD_Z])
+    else:
+        b = RAIL[1]["block"]
+        nut = (hexagon(7.0, 0, 3.2) - cyl(2.0, -1, 5)).rotate([0, -90, 0]).translate([b["x"][1] - 4.15, ey, CORD_Z])
+        screw = screw.rotate([0, -90, 0]).translate([hx - BAL_HEAD, hy, CORD_Z])
+    return [(f"bal_axle_{i}", "steel", axle), (f"bal_bearing_{i}", "steel", brg),
+            (f"bal_screw_{i}", "steel", screw), (f"bal_nut_{i}", "steel", nut)]
+
+
+def bal_spring_line(i, phi) -> list:
+    """Line from the pin round the pulley to the spring, and the spring (nominal spring with
+    no initial tension: length = free length + stretch). Plane frame."""
+    a = BAL_NOM["a"][i]
+    L, (tx, ty), w = bal_line(i, phi, a)
+    px, py = bal_pin_xy(i, phi, a)
+    ex, ey = bal_exit(i)
+    dx, dy = BAL_DIR[i]
+    stretch = max(L - BAL_NOM["L0"][i], 0.0)
+    h = bal_head_at(i)
+    s_len = BAL_NOM["free"][i] + stretch
+    c = h - s_len                                    # line from the exit point to the spring
+    sph = lambda x, y: Manifold.sphere(0.5, 10).translate([x, y, CORD_Z])     # noqa: E731
+    line = Manifold.hull(sph(px, py) + sph(tx, ty))
+    cx, cy = BAL_PULLEY[i]
+    r = BAL_R + 0.25
+    th0 = math.degrees(math.atan2(ty - cy, tx - cx))
+    line += pie(r + 0.5, th0, th0 + math.degrees(w), CORD_Z - 0.5, CORD_Z + 0.5, r_in=r - 0.5).translate([cx, cy, 0])
+    sx, sy = ex + dx * c, ey + dy * c
+    line += Manifold.hull(sph(ex, ey) + sph(sx, sy))
+    tube = cyl(5.0, 0.0, s_len - 0.3) - cyl(4.0, -1, s_len + 1)
+    if i == 0:
+        spring = tube.rotate([-90, 0, 0]).translate([sx, sy, CORD_Z])
+    else:
+        spring = tube.rotate([0, -90, 0]).translate([sx, sy, CORD_Z])
+    return [(f"cable_bal_{i}", "cable", line), (f"bal_spring_{i}", "steel", spring)]
+
+
+def bal_items(phi) -> list:
+    """Balance parts for both joints at joint angles phi (plane frame)."""
+    it = []
+    for i in range(2):
+        jx, jy = JOINTS[i]
+        place = lambda m: m.rotate([0, 0, phi[i]]).translate([jx, jy, 0])     # noqa: E731
+        it.append((f"bal_lever_{i}", "print2", place(bal_lever(i))))
+        it.append((f"bal_pin_{i}", "steel", place(bal_pin(i, BAL_NOM["a"][i]))))
+        it.append((f"bal_tyre_{i}", "print2", bal_tyre().translate([*BAL_PULLEY[i], 0])))
+        it.append((f"bal_rail_{i}", "shell2", bal_rail(i)))
+        it.append((f"bal_ear_{i}", "shell2", bal_ear(i)))
+        it += bal_hardware(i)
+        it += bal_spring_line(i, phi[i])
+    return it
+
+
+def bal_clearance() -> list:
+    """2-D clearances over the whole joint range plus the stop overtravel, for every hole:
+    pin nut to the pulley tyre and to the ear post, the line to the ear post, and the lever
+    to the other rail strip (they share depth)."""
+    out = []
+    for i in range(2):
+        cx, cy = BAL_PULLEY[i]
+        px, py = BAL_PILLAR[i]
+        lo, hi = PHI[i]
+        worst = dict(tyre=1e9, post=1e9, line_post=1e9, lever_strip=1e9)
+        for a in BAL_HOLES:
+            for ph in np.linspace(lo - STOP_OVER, hi + STOP_OVER, 61):
+                x, y = bal_pin_xy(i, ph, a)
+                worst["tyre"] = min(worst["tyre"], math.hypot(x - cx, y - cy) - TYRE_R - 4.1)
+                worst["post"] = min(worst["post"], math.hypot(x - px, y - py) - 4.0 - 4.1)
+                _, (tx, ty), _ = bal_line(i, ph, a)
+                vx, vy = tx - x, ty - y
+                t = max(0.0, min(1.0, ((px - x) * vx + (py - y) * vy) / (vx * vx + vy * vy)))
+                worst["line_post"] = min(worst["line_post"], math.hypot(x + t * vx - px, y + t * vy - py) - 4.0)
+        for ph in np.linspace(lo - STOP_OVER, hi + STOP_OVER, 61):
+            for f in np.linspace(0, 1, 15):
+                x, y = bal_pin_xy(i, ph, f * BAL_HOLES[-1])
+                rr = 10.0 + (6.0 - 10.0) * f
+                for j in range(2):
+                    (x0, x1), (y0, y1) = RAIL[j]["x"], RAIL[j]["y"]
+                    dx_, dy_ = max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)
+                    worst["lever_strip"] = min(worst["lever_strip"], math.hypot(dx_, dy_) - rr)
+        out.append(dict(joint=("lower", "upper")[i], **{f"{k}_mm": round(v, 1) for k, v in worst.items()}))
+    return out
+
+
 # ================================================================ assembly
 def place_tower(m: Manifold, theta: float) -> Manifold:
     return m.rotate([0, 0, theta])
@@ -1027,7 +1265,7 @@ def tower_items(phi):
         it.append((f"drum_{i}", "print2", drum(f, track(i)).translate([mx, my, 0])))
         it.append((f"cable_drum_{i}", "cable", cable_on_drum(i)))
         it.append((f"cable_sector_{i}", "cable", cable_on_sector(i, phi[i])))
-    return it
+    return it + bal_items(phi)
 
 
 def base_items(theta, lid=True):
@@ -1092,6 +1330,13 @@ PRINTED = {
     "magnet_holder": (lambda: magnet_holder(0.0), 3, [180, 0, 0]),
     "pin_washer": (lambda: pin_washer((0, 0), 1.0), 6, None),
     "elbow_spacer": (lambda: elbow_spacer((0, 0)), 1, None),
+    "bal_lever_lower": (lambda: bal_lever(0), 1, None),                # front face down
+    "bal_lever_upper": (lambda: bal_lever(1), 1, None),
+    "bal_tyre": (bal_tyre, 2, None),
+    "bal_rail_lower": (lambda: bal_rail(0), 1, None),
+    "bal_rail_upper": (lambda: bal_rail(1), 1, None),
+    "bal_ear_lower": (lambda: bal_ear(0), 1, [180, 0, 0]),
+    "bal_ear_upper": (lambda: bal_ear(1), 1, [180, 0, 0]),
     "base_tray": (base_tray, 1, None),
     "base_lid": (base_lid, 1, [180, 0, 0]),
     "yaw_sector": (yaw_sector, 1, [180, 0, 0]),
@@ -1221,9 +1466,10 @@ def must_collide() -> list:
 
 def _mass(name, m) -> float:
     v = m.volume()
-    if name.startswith(("bearing",)):
+    if name.startswith(("bearing", "bal_bearing")):
         return v * 7.85e-3 * 0.65
-    if name.startswith(("bolt", "nut", "magnet_g", "shaft", "stop_screw", "yaw_stop", "yaw_shaft")):
+    if name.startswith(("bolt", "nut", "magnet_g", "shaft", "stop_screw", "yaw_stop", "yaw_shaft", "bal_pin", "bal_axle",
+                        "bal_screw", "bal_nut", "bal_spring")):
         return v * 7.85e-3
     if name.startswith("motor"):
         return 350.0
@@ -1246,7 +1492,8 @@ def force_map(n=9) -> dict:
     the arms, and the yaw torque for 10 N sideways at the handle, over the workspace."""
     h = 1e-3
     rows = []
-    for xy in workspace_grid(n):
+    lines = np.zeros((2, len(BAL_HOLES), 2, n * n))         # joint, hole, (L, dL/dq), grid point
+    for g, xy in enumerate(workspace_grid(n)):
         q = FB.ik(plane_to_sim(xy))
         J = FB.jacobian(q)
         tau_f = F_TARGET * np.linalg.norm(J, axis=0)        # worst direction, per joint
@@ -1254,12 +1501,21 @@ def force_map(n=9) -> dict:
         for i in range(2):
             dq = np.zeros(2)
             dq[i] = h
-            up = arm_energy(sim_to_plane(FB.fk(q + dq)))
-            dn = arm_energy(sim_to_plane(FB.fk(q - dq)))
+            xp, xm = sim_to_plane(FB.fk(q + dq)), sim_to_plane(FB.fk(q - dq))
+            up = arm_energy(xp)
+            dn = arm_energy(xm)
             tau_g[i] = (up - dn) / (2 * h)
+            ph0, php, phm = pose(xy)[4][i], pose(xp)[4][i], pose(xm)[4][i]
+            for k, a in enumerate(BAL_HOLES):
+                lines[i, k, 0, g] = bal_line(i, ph0, a)[0]
+                lines[i, k, 1, g] = (bal_line(i, php, a)[0] - bal_line(i, phm, a)[0]) / (2 * h)
         rows.append((xy, tau_f, tau_g))
     tj = np.array([np.abs(r[1]) + np.abs(r[2]) for r in rows])
     tg = np.array([np.abs(r[2]) for r in rows])
+    G = np.array([r[2] for r in rows]).T                    # gravity torque per joint and grid point [N m]
+    bal = balance(G, lines)
+    tb = np.array([bal["nominal"][i]["torque_left"] for i in range(2)]).T
+    tjb = np.array([np.abs(r[1]) for r in rows]) + np.abs(tb)
     tm = tj / (RATIO_P * CAPSTAN_EFF) + MOTOR_FRICTION
     # yaw: the force acts at the gimbal centre, beside the arm plane
     hand_depth = GC_DEPTH                                  # force goes in at the gimbal centre
@@ -1275,11 +1531,65 @@ def force_map(n=9) -> dict:
         motor_torque_worst_Nm=round(float(tm.max()), 3),
         motor_current_worst_A=round(float(tm.max() / KT), 1),
         motor_current_gravity_only_worst_A=round(float((tg / (RATIO_P * CAPSTAN_EFF) + MOTOR_FRICTION).max() / KT), 1),
+        with_springs=dict(
+            joint_torque_from_gravity_worst_Nm=round(float(np.abs(tb).max()), 3),
+            motor_current_gravity_only_worst_A=round(float((np.abs(tb) / (RATIO_P * CAPSTAN_EFF) + MOTOR_FRICTION).max() / KT), 2),
+            motor_current_worst_A=round(float((tjb / (RATIO_P * CAPSTAN_EFF) + MOTOR_FRICTION).max() / KT), 1),
+            note="nominal springs of force.balance.nominal; motor friction alone is 0.45 A"),
+        balance=dict(nominal=[{k: v for k, v in b.items() if k != "torque_left"} for b in bal["nominal"]],
+                     table=bal["table"]),
         stall_fraction=round(float(tm.max() / STALL), 2),
         yaw_reach_mm=round(max(radii)), yaw_torque_Nm=round(ty, 2),
         yaw_motor_torque_Nm=round(tmy, 3), yaw_motor_current_A=round(tmy / KT, 1),
         ratios=dict(pitch=round(RATIO_P, 2), yaw=round(RATIO_Y, 2)),
     )
+
+
+def _bal_fit(g, L, dL, k):
+    """Preload (L0) that leaves the least gravity torque for spring rate k [N/mm]; the line
+    must stay tight (L >= L0)."""
+    from scipy.optimize import minimize_scalar  # noqa: E402
+
+    def left(L0):
+        return g + k * (L - L0) * dL / 1000
+    r = minimize_scalar(lambda L0: np.abs(left(L0)).max(), bounds=(L.min() - 400, L.min()), method="bounded")
+    return r.x, left(r.x)
+
+
+def balance(G, lines) -> dict:
+    """Spring balance: the nominal setting, and for spring rates from 0.3 to 1.2 N/mm the hole
+    that leaves the least weight on each motor."""
+    def cur(t):
+        return (abs(t) / (RATIO_P * CAPSTAN_EFF) + MOTOR_FRICTION) / KT
+    nominal = []
+    for i in range(2):
+        k, a = BAL_NOM["k"][i], BAL_NOM["a"][i]
+        h = BAL_HOLES.index(a)
+        L, dL = lines[i, h]
+        L0, left = _bal_fit(G[i], L, dL, k)
+        F = k * (L - L0)
+        nominal.append(dict(joint=("lower", "upper")[i], hole_mm=a, k_N_per_mm=k, L0_mm=round(float(L0), 1),
+                            gravity_torque_left_worst_Nm=round(float(np.abs(left).max()), 3),
+                            line_force_N=[round(float(F.min())), round(float(F.max()))],
+                            line_travel_mm=round(float(L.max() - L.min()), 1), torque_left=left))
+    table = []
+    for k in (0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.2):
+        row = dict(k_N_per_mm=k)
+        for i in range(2):
+            best = None
+            for h, a in enumerate(BAL_HOLES):
+                L, dL = lines[i, h]
+                L0, left = _bal_fit(G[i], L, dL, k)
+                r = float(np.abs(left).max())
+                if best is None or r < best[0]:
+                    F = k * (L - L0)
+                    best = (r, a, F)
+            r, a, F = best
+            row[("lower", "upper")[i]] = dict(hole_mm=a, gravity_torque_left_Nm=round(r, 3), current_A=round(cur(r), 2),
+                                              line_force_N=[round(float(F.min())), round(float(F.max()))],
+                                              stretch_without_initial_tension_mm=round(float(F.max() / k)))
+        table.append(row)
+    return dict(nominal=nominal, table=table)
 
 
 def tipping() -> dict:
@@ -1349,6 +1659,16 @@ def stress() -> list:
     out.append(dict(part="proximal hub on the D flat", load=f"{T} N m", stress_MPa=round(sigma, 1),
                     limit_MPa=50.0, factor=round(50.0 / sigma, 1),
                     note="bearing stress of the flat on PLA; the M3 set screw only keeps it from sliding"))
+    # d4 balance lever on the D flat: the spring torque is at most the arm weight torque
+    Tb = fm["joint_torque_from_gravity_worst_Nm"] + 0.3
+    sigma_b = Tb / (flat_w / 2 / 1000) / (flat_w * (LEV_HUB[1] - LEV_HUB[0]))
+    out.append(dict(part="balance lever hub on the D flat", load=f"{Tb:.2f} N m", stress_MPa=round(sigma_b, 1),
+                    limit_MPa=50.0, factor=round(50.0 / sigma_b, 1), note="as the proximal hub, 11 mm long"))
+    Fl = max(max(b["line_force_N"]) for b in fm["balance"]["nominal"]) * 1.5
+    w_m4 = math.pi * 3.24 ** 3 / 32
+    sm3 = Fl * (CORD_Z - LEV_Z[1]) / w_m4
+    out.append(dict(part="balance pin M4 at the lever face", load=f"{Fl:.0f} N x {CORD_Z - LEV_Z[1]:.1f} mm", stress_MPa=round(sm3, 1),
+                    limit_MPa=640.0, factor=round(640.0 / sm3, 1), note="steel 8.8, line force x 1.5 for a stiffer spring"))
     # sector arm root: cable tension on the rim
     t_cable = T / (SEC_R / 1000)
     sec_arm = SEC_T * 2 * (SEC_R * 0.4)
@@ -1427,6 +1747,7 @@ def export_scenes(out: Path):
     items_o, _ = assembly(None, 0.0, lid=False, cover=False)
     scene("open", [it for it in items_o if it[0] not in ("chassis_rear", "upper_cup", "motor_1")])
     scene("base", [it for it in base_items(0.0, lid=False)])
+    scene("balance", [it for it in items_o if it[0] not in ("upper_cup",)])
     tilt = (25.0, -55.0, 40.0)
     items_g, _ = assembly(None, 15.0, gim=tilt)
     scene("gimbal", items_g)
@@ -1459,12 +1780,14 @@ def main():
     res["gimbal_sweep"] = gimbal_sweep()
     print("gimbal sweep", round(time.time() - t, 1), res["gimbal_sweep"]["colliding_pairs"])
     res["must_collide"] = must_collide()
+    res["balance_clearance"] = bal_clearance()
     res["force"] = force_map()
     res["tipping"] = tipping()
     res["stress"] = stress()
     (RELEASE / "checks.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     export_scenes(HERE / "build")
-    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "must_collide", "force", "tipping", "stress")}, indent=1))
+    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "must_collide", "balance_clearance", "force", "tipping", "stress")},
+                     indent=1, default=float))
     print("sweep", json.dumps(res["sweep"], indent=1))
     for n, r in res["print"].items():
         print(f"{n:16s} {r['size_mm']} {r['volume_cm3']:6.1f} cm3 wt={r['watertight']} b={r['bodies']} "
