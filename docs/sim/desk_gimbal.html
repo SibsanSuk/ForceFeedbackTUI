@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ทดลองจับ gimbal d2</title>
-<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d2 ที่มีแขน five-bar เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
+<title>ทดลองจับ gimbal d3</title>
+<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d3 ที่มีแขน five-bar เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -46,7 +46,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 </head>
 <body>
 <header>
-<h1>ลองจับแท่งเหลืองของ d2</h1>
+<h1>ลองจับแท่งเหลืองของ d3</h1>
 <p>นิ้วเดียวบนแท่งเหลือง: เอียงแท่ง สองนิ้วบนแท่ง: เลื่อนทั้งมือจับและบิดแท่ง ลากที่ว่าง: หมุนมุมกล้อง</p>
 </header>
 <main>
@@ -57,7 +57,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <div class="row"><span>A ก้มเงย</span><div class="bar" id="barA"><i></i></div><b id="vA">0°</b></div>
 <div class="row"><span>B ซ้ายขวา</span><div class="bar" id="barB"><i></i></div><b id="vB">0°</b></div>
 <div class="row"><span>C บิด</span><div class="bar free" id="barC"><i></i></div><b id="vC">0°</b></div>
-<p class="note">ขีดแดงที่ปลายแถบคือตัวหยุด A ±110° B ±40° C หมุนได้รอบ</p>
+<p class="note">ขีดแดงที่ปลายแถบคือตัวหยุด A ±110° B ±70° C หมุนได้รอบ</p>
 </section>
 <section>
 <h2>ตำแหน่งและทิศ</h2>
@@ -86,10 +86,10 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 </section>
 <section class="ans">
 <h2>แกนซ้ายขวาจะติดไหม</h2>
-<p>ในช่วง ±40° ไม่ติด แกน B หมุนบนลูกปืน 608 สองตัว เกินไปราว 4° ขาของ inner_yoke จะชนขอบแผ่น a_yoke ซึ่งเป็นตัวหยุดที่ตั้งใจไว้</p>
-<p>จุดที่ติดได้จริงคือตอนเลื่อนมือจับไปด้านข้างจนเสาหมุนสุด 40° gimbal หมุนไปกับเสา ถ้ายังถือแท่งชี้ตรงมาหาตัว แกน B จะใช้ไป 40° แล้ว เหลือหันออกด้านนอกได้อีกแค่ราว 4° ลองกดปุ่ม เสาหมุนสุด 40° แล้วลากแท่งออกด้านนอก</p>
+<p>รุ่น d3 ขยายแกน B จาก ±40° เป็น ±70° แกน B หมุนบนลูกปืน 608 สองตัวในแผ่น a_yoke เกินไปราว 4° แขนของ inner_yoke จะชนก้อนหยุดใต้แผ่น</p>
+<p>ตอนเลื่อนมือจับไปด้านข้างจนเสาหมุนสุด 40° gimbal หมุนไปกับเสา ถ้ายังถือแท่งชี้ตรงมาหาตัว แกน B ใช้ไป 40° แล้ว ยังหันออกด้านนอกได้อีกราว 30° (d2 เหลือแค่ราว 4°) ลองกดปุ่ม เสาหมุนสุด 40° แล้วลากแท่งออกด้านนอก</p>
 <p>ไม่มีท่าที่แกนซ้อนกันในช่วงนี้ ท่านั้นเกิดเมื่อ B ถึง 90°</p>
-<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d2 แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (135 ท่า ไม่ชน)</p>
+<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d3 แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (225 ท่า ไม่ชน)</p>
 </section>
 </aside>
 </main>
@@ -100,11 +100,11 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 {
 const D = Math.PI / 180;
-// geometry from cad/desk/desk.py (d2), millimetres
-const L1 = 180, L2 = 240, XJ = 13, ZL = 217, ZU = 307, GC = -138.2;
+// geometry from cad/desk/desk.py (d3), millimetres
+const L1 = 180, L2 = 240, XJ = 13, ZL = 217, ZU = 307, GC = -188.2;
 const WS = {x0: 128, x1: 378, y0: 137, y1: 387}, YAW = 40;
-const AR = 110, BR = 40, A_HIT = 113, B_HIT = 44;
-const RG = Math.hypot(0, 90 - GC);            // gimbal centre to the tower plane, sideways (228.2)
+const AR = 110, BR = 70, A_HIT = 113, B_HIT = 74;
+const RG = 90 - GC;                           // gimbal centre to the tower plane, sideways (278.2)
 
 function elbow(J, P, up) {
   const dx = P[0] - J[0], dy = P[1] - J[1], d = Math.hypot(dx, dy);
@@ -190,14 +190,16 @@ cyl(26, zg(-64), zg(-44), 'z', mat.arm, groot);                     // distal_up
 const stopBlk = box(19, 25.5, -3, 3, zg(-70), zg(-64), mat.yoke, groot);
 const stopPivot = new THREE.Group(); groot.add(stopPivot); stopPivot.add(stopBlk); stopPivot.rotation.z = 266 * D;
 const aG = new THREE.Group(); groot.add(aG);
-cyl(16, 57.2, 73.2, 'z', mat.yoke, aG);
-const web = box(-16, 16, 0, 29, 57.2, 73.2, mat.yoke, aG);
-const plate = box(-12, 12, 15.5, 29, -40, 73.2, mat.yoke, aG, 1);
-cyl(15, 38, 57.2, 'z', mat.cap, aG);
+cyl(16, 107.2, 123.2, 'z', mat.yoke, aG);
+const web = box(-16, 16, 0, 64.5, 107.2, 123.2, mat.yoke, aG);
+const plate = box(-18, 18, 48.5, 64.5, -22, 123.2, mat.yoke, aG, 1);
+const plateEnd = cyl(18, 48.5, 64.5, 'y', mat.yoke, aG);
+cyl(15, 88, 107.2, 'z', mat.cap, aG); cyl(15, 64.5, 83.7, 'y', mat.cap, aG);
+const bStops = [42, -42].map(a => { const g = new THREE.Group(); g.rotation.y = a * D; aG.add(g); return box(19, 26, 38, 49, -3, 3, mat.yoke, g); });
 const bG = new THREE.Group(); aG.add(bG);
-cyl(16, 30, 46, 'y', mat.yoke, bG); cyl(15, 46, 65.2, 'y', mat.cap, bG);
-box(-48, 0, 30, 46, -16, 16, mat.yoke, bG, 2);
-const leg = box(-48, -32, 0, 46, -16, 16, mat.yoke, bG, 2);
+cyl(16, 23, 47.5, 'y', mat.yoke, bG);
+const arm = box(-48, 0, 30, 46, -16, 16, mat.yoke, bG, 2);
+box(-48, -32, 0, 46, -16, 16, mat.yoke, bG, 2);
 cyl(16, -48, -32, 'x', mat.yoke, bG); cyl(15, -67.2, -48, 'x', mat.cap, bG);
 const cG = new THREE.Group(); bG.add(cG);
 const sty = [cyl(14, -31, 80, 'x', mat.sty, cG), cyl(14, 80, 83, 'x', mat.sty, cG), box(-15, 60, 12.6, 14.4, -2.2, 2.2, mat.dark, cG)];
@@ -215,7 +217,7 @@ function update() {
   aG.rotation.z = st.A * D; bG.rotation.y = st.B * D; cG.rotation.x = st.C * D;
   const now = performance.now();
   web.material = stopBlk.material = now < flashA ? hotA : mat.yoke;
-  leg.material = plate.material = now < flashB ? hotB : mat.yoke;
+  arm.material = bStops[0].material = bStops[1].material = now < flashB ? hotB : mat.yoke;
   readout();
 }
 function setBar(id, v, range) {

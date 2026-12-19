@@ -17,6 +17,8 @@ a 25 x 25 cm workspace and stays inside a printed shell; only the arms are outsi
 
 d2 puts a passive three-axis gimbal with three MT6701 encoders on the handle, so the unit
 reads the stylus orientation as well (6 axes read, 3 axes of force), see gimbal_items().
+d3 widens the gimbal B axis from +-40 to +-70 deg: the A yoke plate sits above the inner
+yoke, the B bearings move into that plate, and the gimbal centre moves 50 mm further out.
 """
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d2"
+VERSION = "d3"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
@@ -481,10 +483,12 @@ def distal_up(B, P_, psi) -> Manifold:
 # ================================================================ gimbal at the handle (d2)
 # Three passive axes that meet at the gimbal centre C, each read by an MT6701 under a cap:
 #   A  along the handle joint axis (plane z): the handle bolt itself, the A yoke turns on it
-#   B  along plane y at A = 0: pin fixed in the A yoke plate, the inner yoke turns on it
+#   B  along plane y at A = 0: pin fixed in the inner yoke, turning in two 608 in the A yoke plate
 #   C  along plane x at A = B = 0: the stylus roll, pin fixed in the stylus
 # Every joint is the same stack along its own axis w (outward from the part that holds the pin):
 #   hub with two 608 [h, h+16] | nyloc nut | bolt tip + magnet holder | MT6701 board | cap
+# For A the pin is held by the part inside (distal_up) and the hub turns; for B and C the pin
+# is held by the part inside (inner yoke, stylus) and the hub stays with the part outside.
 # G frame: origin at C, axes parallel to the plane frame.
 A_FACE = 64.0                       # outer face of the distal_up disc (plane depth -64)
 DISC_R = 26.0
@@ -492,19 +496,21 @@ HUB_L, HUB_RG = 16.0, 16.0          # joint hub length and radius
 NUT_GAP, NUT_H, TIP_OVER = 0.5, 6.5, 3.2
 CAP_L = 19.2                        # cap from the hub face to its outer face
 GA_H0 = A_FACE + 1.0                # A hub, w = plane depth
-GB_H0, GC_H0 = 30.0, 32.0           # B hub along G y, C hub along G -x
-D_CAP = 38.0                        # gimbal centre to the outer face of cap A: room for the stylus to swing
+GB_H0, GC_H0 = 48.5, 32.0           # B hub (in the A yoke plate) along G y, C hub along G -x
+D_CAP = 88.0                        # gimbal centre to the outer face of cap A: the stylus end swings past it up to B = 74 deg
 GC_DEPTH = -(GA_H0 + HUB_L + CAP_L + D_CAP)      # plane z of C
-PLATE_Y = (15.5, 29.0)              # A yoke plate (below the inner yoke hub, above the stylus)
-PLATE_Z = -40.0                     # its reach along G z beyond C (the other end runs to the A hub)
-PLATE_HW = 12.0                     # half width: the inner yoke leg hits its edges at about +-44 deg (B stop)
+PLATE_Y = (GB_H0, GB_H0 + 16.0)     # A yoke plate above the inner yoke: it is the B hub
+PLATE_Z = -22.0                     # its reach along G z beyond C (the other end runs to the A hub)
+PLATE_HW = 18.0
+B_STOP = dict(r=(19.0, 26.0), y=38.0, w=6.0, at=42.0)      # blocks under the plate, see b_stop_blocks
+BOSS_Y = (23.0, GB_H0 - 1.0)        # inner yoke boss on the B axis that holds the B bolt head
 CAP_R = 15.0
 STY_R, STY_X = 14.0, (-31.0, 80.0)  # stylus radius and extent along G x
 # A is read against distal_up, and distal_up itself turns by PSI_SPAN over the workspace, so
 # A needs about +-110 deg for the stylus to tilt +-60 deg from level everywhere.
-GIMBAL = dict(A=(-110.0, 110.0), B=(-40.0, 40.0), C=None)   # encoder ranges [deg]; C turns freely
+GIMBAL = dict(A=(-110.0, 110.0), B=(-70.0, 70.0), C=None)   # encoder ranges [deg]; C turns freely
 A_STOP = dict(r=(19.0, 25.5), w=6.0, at=266.0)              # stop blocks on the disc, see a_stop_blocks
-BOLTS = dict(A=65.0, B=35.0, C=35.0)                         # bolt lengths under the head
+BOLTS = dict(A=65.0, B=45.0, C=35.0)                         # bolt lengths under the head
 
 
 def hub(h0) -> Manifold:
@@ -599,26 +605,39 @@ def a_stop_blocks() -> list:
     return out
 
 
+def b_stop_blocks() -> list:
+    """Blocks under the A yoke plate (G frame): the inner yoke arm runs into them just past
+    the B range. Angle about the B axis from +x, the same sense as a B turn."""
+    r0, r1 = B_STOP["r"]
+    blk = box(r0, r1, B_STOP["y"], PLATE_Y[0] + 0.5, -B_STOP["w"] / 2, B_STOP["w"] / 2)
+    return [blk.rotate([0, a, 0]) for a in (B_STOP["at"], -B_STOP["at"])]
+
+
 def a_yoke() -> Manifold:
-    """G frame. Hub on the A axis, a web up to the plate, the plate out over C holding the B pin."""
+    """G frame. Hub on the A axis, a web up to the plate, the plate out over C. The plate is
+    the B hub (two 608) and carries the B stop blocks underneath."""
     zA0, zA1 = -GA_H0 - HUB_L - GC_DEPTH, -GA_H0 - GC_DEPTH
     s = to_g_a(hub(GA_H0))
-    s += bbox(-HUB_RG, HUB_RG, 0.0, PLATE_Y[1], zA0, zA1, r=3.0, top=1.0, bottom=1.0)
-    s += bbox(-PLATE_HW, PLATE_HW, PLATE_Y[0], PLATE_Y[1], PLATE_Z, zA1, r=0.6, top=0.6, bottom=0.6)   # plate
-    cut = to_g_a(hub_cut(GA_H0))
-    head_face = PLATE_Y[0] + 0.2 + P.M8_HEAD_H
-    cut += to_g_b(cyl(4.2, PLATE_Y[0] - 1, PLATE_Y[1] + 1) + hexagon(13.3, PLATE_Y[0] - 1, head_face))
+    s += bbox(-HUB_RG, HUB_RG, 0.0, PLATE_Y[1], zA0, zA1, r=3.0, top=1.0, bottom=1.0)                  # web
+    s += bbox(-PLATE_HW, PLATE_HW, PLATE_Y[0], PLATE_Y[1], PLATE_Z, zA1, r=0.6, top=0.6, bottom=0.6)  # plate
+    s += to_g_b(ccyl(PLATE_HW, PLATE_Y[0], PLATE_Y[1], top=0.6, bottom=0.6))                           # round end
+    for blk in b_stop_blocks():
+        s += blk
+    cut = to_g_a(hub_cut(GA_H0)) + to_g_b(hub_cut(GB_H0))
     return s - cut
 
 
 def inner_yoke() -> Manifold:
-    """G frame. Hub on the B axis above the stylus, an arm to the front, a leg down to the C hub."""
-    y0, y1 = GB_H0, GB_H0 + HUB_L
+    """G frame. A boss on the B axis holding the B bolt head, an arm to the front, a leg down
+    to the C hub. Everything stays under the A yoke plate, so it never meets the plate."""
+    y0, y1 = 30.0, 46.0
     x0, x1 = -(GC_H0 + HUB_L), -GC_H0
-    s = to_g_b(hub(GB_H0)) + to_g_c(hub(GC_H0))
+    s = to_g_b(ccyl(HUB_RG, BOSS_Y[0], BOSS_Y[1], top=0.6, bottom=1.0)) + to_g_c(hub(GC_H0))
     s += box(x0, 0.0, y0, y1, -HUB_RG, HUB_RG)                                     # arm
     s += box(x0, x1, 0.0, y1, -HUB_RG, HUB_RG)                                     # leg
-    cut = to_g_b(hub_cut(GB_H0)) + to_g_c(hub_cut(GC_H0))
+    face = tip(GB_H0) - BOLTS["B"]
+    cut = to_g_b(cyl(4.2, BOSS_Y[0] - 1, BOSS_Y[1] + 1) + hexagon(13.3, BOSS_Y[0] - 1, face + 0.2))
+    cut += to_g_c(hub_cut(GC_H0))
     return s - cut
 
 
@@ -652,7 +671,7 @@ def gimbal_items(A=0.0, B=0.0, C=0.0) -> list:
     washer = lambda h0: cyl(5.5, h0 - 1.0, h0) - cyl(4.2, h0 - 2, h0 + 1)     # noqa: E731
     # (axis, hub, frame, turns the hub, turns the pin, bolt head face, hex head)
     joints = (("A", GA_H0, to_g_a, RA, lambda m: m, -(LAY_B[1] + 0.8), True),
-              ("B", GB_H0, to_g_b, RB, RA, tip(GB_H0) - BOLTS["B"], True),
+              ("B", GB_H0, to_g_b, RA, RB, tip(GB_H0) - BOLTS["B"], True),
               ("C", GC_H0, to_g_c, RB, RC, tip(GC_H0) - BOLTS["C"], False))
     for ax, h0, tg, Rhub, Rpin, face, hexhead in joints:
         for n, mat, m in stack_moving(h0):
@@ -1125,7 +1144,7 @@ def sweep(n=7, yaws=(YAW[0], 0.0, YAW[1])) -> dict:
 PLANE_DESK = box(-500, 500, -10, 0, -500, 500)       # the desk top in the plane frame (plane y = height)
 
 
-def gimbal_sweep(n=3, angles_a=(-110.0, -55.0, 0.0, 55.0, 110.0), angles_b=(-40.0, 0.0, 40.0)) -> dict:
+def gimbal_sweep(n=3, angles_a=(-110.0, -55.0, 0.0, 55.0, 110.0), angles_b=(-70.0, -35.0, 0.0, 35.0, 70.0)) -> dict:
     """Gimbal at the corners of its range, at n x n handle positions: against the arms,
     the chassis front, the cover and the desk (plane frame, any yaw)."""
     fixed = [("chassis_front", "", chassis_front()), ("tower_cover", "", tower_cover()), ("desk", "", PLANE_DESK)]
@@ -1188,7 +1207,7 @@ def must_collide() -> list:
                 what = "A yoke web against the block on the distal_up disc"
             else:
                 v = max((iy.rotate([0, b, 0]) ^ ay).volume() for b in (lo - over, hi + over))
-                what = "inner yoke leg against the edge of the A yoke plate"
+                what = "inner yoke arm against the block under the A yoke plate"
             name = f"gimbal {ax} {over:.0f} deg past +-{hi:.0f}"
             if over == 0.0:
                 out.append(dict(test=name + " (must NOT touch)", blocked=bool(v <= 0.05), note=f"shared volume {v:.1f} mm3"))
@@ -1408,7 +1427,7 @@ def export_scenes(out: Path):
     items_o, _ = assembly(None, 0.0, lid=False, cover=False)
     scene("open", [it for it in items_o if it[0] not in ("chassis_rear", "upper_cup", "motor_1")])
     scene("base", [it for it in base_items(0.0, lid=False)])
-    tilt = (25.0, -30.0, 40.0)
+    tilt = (25.0, -55.0, 40.0)
     items_g, _ = assembly(None, 15.0, gim=tilt)
     scene("gimbal", items_g)
     scene("gimbal_open", [it for it in items_g if not it[0].startswith(("enc_cap", "tower_cover", "chassis_rear"))])
