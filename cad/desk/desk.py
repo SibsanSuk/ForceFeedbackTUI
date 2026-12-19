@@ -4,8 +4,8 @@ on its base, so the handle moves in 3-D like a 3-D mouse with force feedback on 
     cd cad/desk && ../../.venv/bin/python desk.py
 
 Frames (millimetres)
-  world  the base: the round front is +y, the box is at -y, z up, z = 0 under the base
-         tray. The yaw axis is the z axis.
+  world  the base: the round head is at +y (the front, toward the user), the tail runs to
+         -y, z up, z = 0 under the base tray. The yaw axis is the z axis.
   tower  the world frame turned by MOUNT + the yaw angle about z. Everything above the base
          lid. Tower x is the reach direction of the arms (toward the user), tower y the side
          the arm plane is on.
@@ -37,6 +37,15 @@ needs room beside the tower, so the workspace starts 190 mm out (was 128) and th
 to 200 and 280 mm to keep it 250 mm square. The tower is mounted MOUNT round on the base and
 the yaw range is +-30 deg: inside that window the arms pass the box of the base and the hand
 never comes over it, see hand_sweep().
+d8 gives the unit a base that is the same on the left and on the right: a round head of
+97 mm radius about the yaw axis and a 114 mm wide tail behind it, with the tower square on
+it (MOUNT 90) and moved 11.2 mm so the gimbal centre lies on the plane through the yaw axis.
+The lower proximal link is held at or above PHI_LOW_MIN: below that the lower elbow swings
+back behind the joint line, where the tail now is. That takes the near low corner off the
+workspace and lets the tower turn +-40 deg again. workspace_volume() is the space the
+gimbal centre reaches (the "frustum"); plan_svg() draws it over the base. The tower and
+the arms put the centre of mass 30 mm to the arm side, so a stack of steel pieces sits in
+the head on the other side, see counterweight(); tipping() now pushes in every direction.
 """
 from __future__ import annotations
 
@@ -58,27 +67,30 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d7"
+VERSION = "d8"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
 # ---------------------------------------------------------------- mechanism
 L1, L2, D = 200.0, 280.0, 90.0       # proximal, distal, distance between the two base joints
 WS, WS_C = 250.0, 302.0              # workspace side, and its centre from the base-joint line (near edge at plane x 190)
+PHI_LOW_MIN = -95.0                  # d8: the lower proximal link stays at or above this, so its elbow never swings back over the tail
 FB = FiveBar(L1 / 1000, L2 / 1000, D / 1000)
 XJ = 13.0                            # plane x of both base joints
 ZM = 262.0                           # plane y (height) halfway between the base joints
 ZL, ZU = ZM - D / 2, ZM + D / 2      # lower and upper base joint
-Y0 = 90.0                            # tower y of the outer face of the front plate
-YAW = (-30.0, 30.0)                  # range of the yaw axis [deg]
+Y0 = 101.2                           # tower y of the outer face of the front plate (d8: GC_DEPTH, the gimbal centre is on the yaw-axis plane)
+YAW = (-40.0, 40.0)                  # range of the yaw axis [deg]
 F_TARGET = 10.0                      # force at the handle [N]
 
 # ---------------------------------------------------------------- capstans
 CABLE_D, DRUM_R = 0.5, 7.0
 SEC_R = 72.0                         # pitch sectors
 C_P = SEC_R + DRUM_R + CABLE_D + 0.2
-YAW_R = 100.0                        # yaw sector (its rim reaches the base wall at +-40 deg yaw)
+YAW_R = 92.0                         # yaw sector: it turns inside the round head of the base (d8)
 C_Y = YAW_R + DRUM_R + CABLE_D + 0.2
+YAW_DRUM_A = -105.0                  # world angle of the yaw drum and motor: in the tail, off the middle to leave room for the ESP32
+YAW_MOTOR = (C_Y * math.cos(math.radians(YAW_DRUM_A)), C_Y * math.sin(math.radians(YAW_DRUM_A)))
 RATIO_P = (SEC_R + CABLE_D / 2) / (DRUM_R + CABLE_D / 2)
 RATIO_Y = (YAW_R + CABLE_D / 2) / (DRUM_R + CABLE_D / 2)
 ARC_MARGIN = 11.0
@@ -106,9 +118,10 @@ DEPTH = F_UP + P.M775_L + 6.0 + 3.0  # back of the cover, behind the upper motor
 # base
 HB = 110.0                           # top of the base lid
 LID_T = 6.0
-BASE_X = 110.0
-BASE_Y = (-146.0, 0.0)              # back edge, and the y where the square part ends
-FRONT_R = 86.0                       # arc on the arm side
+BASE_X = 57.0                        # half width of the tail (d8)
+BASE_Y = (-155.0, 0.0)               # back edge of the tail, and where the tail starts under the head
+BASE_R = 12.0                        # corner radius of the tail
+FRONT_R = 97.0                       # round head about the yaw axis: the arms pass 5 mm outside it at every yaw angle
 FLOOR = 3.0
 YAW_SEC_Z = 90.0                     # yaw sector plate bottom
 F_YAW = 77.0                         # yaw motor face (shaft up)
@@ -161,10 +174,59 @@ def pose(xy):
     return q, A, B, P_, phi, psi
 
 
+def in_workspace(xy, lim=None) -> bool:
+    """The lower proximal link is at or above the limit (d8)."""
+    return pose(xy)[4][0] >= (PHI_LOW_MIN if lim is None else lim) - 1e-6
+
+
+def _limit_x(y, lim=None):
+    """Smallest plane x at height y that is inside the workspace."""
+    lo, hi = XJ + WS_C - WS / 2, XJ + WS_C + WS / 2
+    if in_workspace((lo, y), lim):
+        return lo
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if in_workspace((mid, y), lim) else (mid, hi)
+    return hi
+
+
+def _limit_y(lim=None):
+    """Lowest height on the near edge that is inside the workspace."""
+    x0 = XJ + WS_C - WS / 2
+    lo, hi = ZM - WS / 2, ZM + WS / 2
+    if in_workspace((x0, lo), lim):
+        return lo
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if in_workspace((x0, mid), lim) else (mid, hi)
+    return hi
+
+
+def workspace_profile(n=16, lim=None):
+    """Outline of the workspace in the arm plane (plane x, height), counter-clockwise: the
+    square less the near low corner, which the lower joint limit cuts off."""
+    x0, x1 = XJ + WS_C - WS / 2, XJ + WS_C + WS / 2
+    y0, y1 = ZM - WS / 2, ZM + WS / 2
+    pts = [(x1, y0), (x1, y1), (x0, y1)]
+    yc = _limit_y(lim)
+    if yc > y0 + 1e-6:
+        pts += [(_limit_x(y, lim), float(y)) for y in np.linspace(yc, y0, n)]
+    else:
+        pts.append((x0, y0))
+    return pts
+
+
 def workspace_grid(n=7):
+    """n x n grid over the square, less the points outside the workspace, plus the points
+    where the cut corner crosses each row and the near edge."""
     xs = np.linspace(XJ + WS_C - WS / 2, XJ + WS_C + WS / 2, n)
     ys = np.linspace(ZM - WS / 2, ZM + WS / 2, n)
-    return [(x, y) for y in ys for x in xs]
+    pts = [(float(x), float(y)) for y in ys for x in xs if in_workspace((x, y))]
+    yc = _limit_y()
+    if yc > ys[0] + 1e-6:
+        pts.append((float(xs[0]), yc))
+        pts += [(_limit_x(y), float(y)) for y in ys if y < yc and not in_workspace((xs[0], y))]
+    return pts
 
 
 def _psi_low(n=21):
@@ -524,6 +586,7 @@ GA_H0 = A_FACE + 1.0                # A hub, w = plane depth
 GB_H0, GC_H0 = 48.5, 32.0           # B hub (in the A yoke plate) along G y, C hub along G -x
 D_CAP = 88.0                        # gimbal centre to the outer face of cap A: the stylus end swings past it up to B = 74 deg
 GC_DEPTH = GA_H0 + HUB_L + CAP_L + D_CAP         # plane z of C
+assert abs(Y0 - GC_DEPTH) < 1e-6, "d8: the gimbal centre is on the plane through the yaw axis"
 A_HEAD = LAY_C[0] - 0.8             # under the head of the handle bolt, in front of distal_up
 PLATE_Y = (GB_H0, GB_H0 + 16.0)     # A yoke plate above the inner yoke: it is the B hub
 PLATE_Z = -22.0                     # its reach along G z beyond C (the other end runs to the A hub)
@@ -815,18 +878,19 @@ def chassis_feet_cut(z0, z1) -> Manifold:
     return m
 
 
-NECK_R = 84.0                                     # round foot of the pedestal (the base arc is 86)
+NECK_R = 90.0                                     # round foot of the pedestal (the head of the base is 97)
+NECK_BACK = 2.0                                   # at the back the foot is only this far inside: the yaw hub sits 18 mm from that face
 NECK_IN = 12.0                                    # the foot is this far inside the tower outline
 NECK_BAND = 6.0                                   # upright part of the foot
 PED_BAND = 6.0                                    # upright part under the cover
 PED_WALL = 3.0
 
 
-def _ped_rect(d=0.0):
-    """Tower outline at the pedestal, moved inward by d: square at the front plate, chamfered
-    at the back like the cover. Tower frame, counter-clockwise."""
+def _ped_rect(d=0.0, back=None):
+    """Tower outline at the pedestal, moved inward by d (by `back` at the back face): square
+    at the front plate, chamfered at the back like the cover. Tower frame, counter-clockwise."""
     x0, x1 = CH_X[0] - G1 + d, CH_X[1] + G1 - d
-    y0, y1 = Y0 - DEPTH + d, Y0 - d
+    y0, y1 = Y0 - DEPTH + (d if back is None else back), Y0 - d
     c = max(COVER_BEVEL - 0.586 * d, 0.5)
     return [(x0 + c, y0), (x1 - c, y0), (x1, y0 + 1.03 * c), (x1, y1), (x0, y1), (x0, y0 + 1.03 * c)]
 
@@ -837,7 +901,7 @@ def _prism(poly, z0, z1) -> Manifold:
 
 def _ped_foot(d, z0, z1) -> Manifold:
     """Foot outline: the tower outline moved inward, cut to a circle about the yaw axis."""
-    return _prism(_ped_rect(NECK_IN + d), z0, z1) ^ cyl(NECK_R - d, z0, z1)
+    return _prism(_ped_rect(NECK_IN + d, back=NECK_BACK + d), z0, z1) ^ cyl(NECK_R - d, z0, z1)
 
 
 def _ped_outer(z0, z1) -> Manifold:
@@ -888,33 +952,60 @@ def pedestal() -> Manifold:
 
 # ================================================================ base (world frame)
 def base_outline(z0, z1, grow=0.0, top=0.0, bottom=0.0) -> Manifold:
-    """Arc of radius FRONT_R about the yaw axis on the arm side, square corners at the back.
-    The arms come down beside the base; the arc keeps the base out of their way at every yaw
-    angle (radius per direction checked in base_clearance())."""
-    def layer(g, za, zb):
-        m = cyl(FRONT_R + g, za, zb)
+    """Round head of radius FRONT_R about the yaw axis, and a narrower tail to the back,
+    the same on both sides (d8). The arms come down beside the base: the head keeps clear of
+    them at every yaw angle, and the tail is narrow enough for the lower elbow to pass it at
+    the end of the yaw range, see stop_clearance()."""
+    def head(g, za, zb):
+        return cyl(FRONT_R + g, za, zb)
+
+    def tail(g, za, zb):
+        m = Manifold()
         for sx in (-1, 1):
-            for cy in (BASE_Y[0] + 12.0, BASE_Y[1] - 12.0):
-                m += cyl(12.0 + g, za, zb, sx * (BASE_X - 12.0), cy)
+            for cy in (BASE_Y[0] + BASE_R, BASE_Y[1]):
+                m += cyl(BASE_R + g, za, zb, sx * (BASE_X - BASE_R), cy)
         return Manifold.hull(m)
-    m = layer(grow, z0 + bottom, z1 - top)
-    if top:
-        m = Manifold.hull(m + layer(grow - top, z1 - 0.01, z1))
-    if bottom:
-        m = Manifold.hull(m + layer(grow - bottom, z0, z0 + 0.01))
-    return m
+
+    out = Manifold()
+    for layer in (head, tail):
+        m = layer(grow, z0 + bottom, z1 - top)
+        if top:
+            m = Manifold.hull(m + layer(grow - top, z1 - 0.01, z1))
+        if bottom:
+            m = Manifold.hull(m + layer(grow - bottom, z0, z0 + 0.01))
+        out += m
+    return out
 
 
-BTS_AT = ((-62.0, -35.0), (62.0, -35.0), (62.0, -95.0))
-ESP_AT = (-62.0, -95.0)                # USB toward the port wall (-x)
-ESTOP_AT = (74.0, -110.0)
-LID_VENT = (-70.0, -108.0)                # vent slots on the lid, opposite the e-stop
-ESTOP_SINK = 14.0                      # the collar of the e-stop sits this far below the lid top
-LID_POSTS = [(-96.0, -136.0), (96.0, -136.0), (-50.0, 50.0), (50.0, 50.0)]   # posts under the lid, M3 from below
+BTS_AT = ((-50.0, -15.0), (-28.0, 45.0), (28.0, 45.0))    # in the head: one on the arm side, two at the front
+ESP_AT = (23.0, -122.5)                # in the tail, USB toward the back wall
+ESTOP_AT = (22.0, -122.0)              # on the tail, on the side away from the arms (the user's left)
+LID_VENT = (-28.0, -116.0)             # vent slots on the tail, over the yaw motor
+ESTOP_SINK = 22.0                      # the collar of the e-stop sits this far below the lid top (d8: deeper, the tower corner passes over the button)
+LID_POSTS = [(-45.0, -145.0), (45.0, -145.0), (-68.0, 52.0), (68.0, 52.0)]   # posts under the lid, M3 from below
 POST_R = 5.0
-SWITCH = dict(y=-124.0, z=45.0, w=13.2, h=19.4)   # KCD1 rocker switch, 13 x 19 mm cut-out, on the port wall
+SWITCH = dict(x=-4.0, z=58.0, w=13.2, h=19.4)     # KCD1 rocker switch, 13 x 19 mm cut-out, on the back wall
+DC_AT = (-30.0, 58.0)                  # DC socket on the back wall (x, z)
 BASE_BEVEL = 3.0                       # chamfer under the tray; the skirt ring hooks under it
 LID_BEVEL = 4.0
+
+# ---- counterweight (d8): steel on the side away from the arms, inside the head
+CW = dict(x0=24.0, y=(-74.0, 14.0), r=91.0, layers=6, bolts=((50.0, -50.0), (50.0, -8.0)))   # six pieces of the 10 mm plate
+
+
+def cw_shape(z0, z1, g=0.0) -> Manifold:
+    return cyl(CW["r"] + g, z0, z1) ^ box(CW["x0"] - g, 200.0, CW["y"][0] - g, CW["y"][1] + g, z0, z1)
+
+
+def counterweight() -> Manifold:
+    """Stack of steel pieces on the tray floor, on the side away from the arms: the tower and
+    the arms put the centre of mass 30 mm to the arm side, and this brings it back to the
+    middle. Two M4 bolts come up through the base plate, the tray floor and the stack."""
+    s = cw_shape(FLOOR, FLOOR + CW["layers"] * PLATE_T)
+    for x, y in CW["bolts"]:
+        s -= cyl(2.25, FLOOR - 1, FLOOR + CW["layers"] * PLATE_T + 1, x, y)
+    return s
+
 
 # ---- ballast plate (d5), skirt and pad (d6)
 PLATE_T = 10.0                         # mild steel, laser cut; two 5 mm plates stacked also work
@@ -934,27 +1025,31 @@ def base_tray() -> Manifold:
     outline = base_outline(0, zt, bottom=BASE_BEVEL)
     s = outline - base_outline(FLOOR, zt + 1, grow=-2.4, bottom=1.5)
     s += ccyl(15.0, FLOOR - 0.1, 14.0, top=0.8)                          # lower yaw bearing boss
-    mx, my = 0.0, -C_Y
+    mx, my = YAW_MOTOR
     s += cyl(25.5, FLOOR - 0.1, F_YAW, mx, my)                          # motor stand
     for cx, cy in BTS_AT:
         s += P._nest(cx, cy, P.BTS_PCB)
-    s += P._nest(*ESP_AT, (P.ESP_PCB[1], P.ESP_PCB[0]))
+    s += P._nest(*ESP_AT, P.ESP_PCB)
     for x, y in LID_POSTS:                                             # cups that locate the lid posts
         s += (ccyl(POST_R + 2.2, FLOOR - 0.1, FLOOR + 5.0, top=1.0, x=x, y=y) ^ outline) - cyl(POST_R + 0.25, FLOOR, FLOOR + 6, x, y)
+    s += ((cw_shape(FLOOR - 0.1, FLOOR + 14.0, g=2.4) - cw_shape(FLOOR - 0.2, FLOOR + 15.0, g=0.4)) ^ outline)   # kerb round the counterweight
     cut = bearing_pocket(FLOOR + 3.0, 14.1) + cyl(4.6, -1, FLOOR + 3.5)
     cut += cyl(P.M775_D / 2 + 0.6, FLOOR + 6, F_YAW + 1, mx, my)        # motor body (from above)
     cut += cyl(9.5, -1, FLOOR + 6.1, mx, my)                           # terminals
     for k in range(4):
         cut += pie(27, 20 + 90 * k, 60 + 90 * k, FLOOR + 10, F_YAW - 8, r_in=20).translate([mx, my, 0])
-    # port wall (-x): power switch, USB, DC socket, in a panel recessed 0.8 mm
-    cut += box(-BASE_X - 1, -BASE_X + 0.8, -133.0, -46.0, 22.0, 58.0)
-    cut += hcyl(P.DC_HOLE_D / 2, 10, "x", (-BASE_X, -60.0, 40.0))
-    cut += box(-BASE_X - 2, -BASE_X + 4, ESP_AT[1] - 6.5, ESP_AT[1] + 6.5, P.BOARD_Z - 3, P.BOARD_Z + 6)
-    cut += box(-BASE_X - 2, -BASE_X + 4, SWITCH["y"] - SWITCH["w"] / 2, SWITCH["y"] + SWITCH["w"] / 2,
+    # port wall (the back, -y): DC socket, power switch and USB, in a panel recessed 0.8 mm
+    yb = BASE_Y[0]
+    cut += box(-40.0, 40.0, yb - 1, yb + 0.8, 22.0, 74.0)
+    cut += hcyl(P.DC_HOLE_D / 2, 10, "y", (DC_AT[0], yb, DC_AT[1]))
+    cut += box(ESP_AT[0] - 6.5, ESP_AT[0] + 6.5, yb - 2, yb + 4, P.BOARD_Z - 3, P.BOARD_Z + 6)
+    cut += box(SWITCH["x"] - SWITCH["w"] / 2, SWITCH["x"] + SWITCH["w"] / 2, yb - 2, yb + 4,
                SWITCH["z"] - SWITCH["h"] / 2, SWITCH["z"] + SWITCH["h"] / 2)
-    for k in range(-2, 3):                                             # vents in the +x wall beside the third driver
-        y = BTS_AT[2][1] + 8.0 * k
-        cut += box(BASE_X - 4, BASE_X + 2, y - 1.5, y + 1.5, 38.0, 70.0)
+    for x, y in CW["bolts"]:
+        cut += cyl(2.25, -1, FLOOR + 1, x, y)                          # M4 through the floor into the counterweight
+    for side in (90.0, 180.0):                                         # vents in the head wall beside the drivers (front, arm side)
+        for k in range(-2, 3):
+            cut += box(FRONT_R - 4, FRONT_R + 2, -1.5, 1.5, 38.0, 70.0).rotate([0, 0, side + 8.0 * k])
     for x, y in LID_POSTS:
         cut += cyl(1.7, -1, FLOOR + 1, x, y)                           # M3 from the steel plate into the lid post
     return s - cut
@@ -967,10 +1062,13 @@ def ballast_plate() -> Manifold:
     terminals keep both reachable from below."""
     s = base_outline(-PLATE_T, 0, grow=-PLATE_IN)
     s -= cyl(6.0, -PLATE_T - 1, 1)                                     # yaw bearing bolt
-    s -= cyl(10.5, -PLATE_T - 1, 1, 0.0, -C_Y)                         # yaw motor terminals
+    s -= cyl(10.5, -PLATE_T - 1, 1, *YAW_MOTOR)                        # yaw motor terminals
     for x, y in LID_POSTS:
         s -= cyl(1.7, -PLATE_T - 1, 1, x, y)
         s -= Manifold.cylinder(1.6, 3.3, 1.7, 48).translate([x, y, -PLATE_T - 0.01])   # 90 deg countersink
+    for x, y in CW["bolts"]:
+        s -= cyl(2.25, -PLATE_T - 1, 1, x, y)
+        s -= Manifold.cylinder(2.1, 4.35, 2.25, 48).translate([x, y, -PLATE_T - 0.01])  # M4 countersink
     return s
 
 
@@ -988,15 +1086,20 @@ def base_skirt() -> Manifold:
 def base_pad() -> Manifold:
     """Rubber sheet glued under the plate (not printed): the unit stands on it."""
     s = base_outline(-PLATE_T - PAD_T, -PLATE_T, grow=-PAD_IN)
-    for x, y in LID_POSTS:
-        s -= cyl(4.5, -PLATE_T - PAD_T - 1, 1, x, y)
-    return s - cyl(7.0, -PLATE_T - PAD_T - 1, 1) - cyl(11.5, -PLATE_T - PAD_T - 1, 1, 0.0, -C_Y)
+    for x, y in LID_POSTS + list(CW["bolts"]):
+        s -= cyl(5.0, -PLATE_T - PAD_T - 1, 1, x, y)
+    return s - cyl(7.0, -PLATE_T - PAD_T - 1, 1) - cyl(11.5, -PLATE_T - PAD_T - 1, 1, *YAW_MOTOR)
 
 
 def ballast_plate_svg(fn: Path):
     """1:1 drawing of the plate for the laser cutter (millimetres)."""
     cs = ballast_plate().slice(-PLATE_T / 2)
     polys = cs.to_polygons()
+    pts = np.vstack(polys)
+    cw = counterweight().slice(FLOOR + 1.0).to_polygons()             # one counterweight piece, drawn beside the plate
+    shift = np.array([pts[:, 0].max() + 15.0, pts[:, 1].min()]) - np.vstack(cw).min(axis=0)
+    polys = list(polys) + [poly + shift for poly in cw]
+    size = np.ptp(pts, axis=0)
     pts = np.vstack(polys)
     x0, y0 = pts.min(axis=0) - 10
     x1, y1 = pts.max(axis=0) + 10
@@ -1006,12 +1109,13 @@ def ballast_plate_svg(fn: Path):
     for poly in polys:
         d += "M" + " L".join(f"{x - x0:.2f},{y1 - y:.2f}" for x, y in poly) + " Z "
     out.append(f'<path d="{d}" fill="none" stroke="#000" stroke-width="0.2"/>')
-    out.append(f'<text x="5" y="{h - 18:.1f}" font-size="5" font-family="sans-serif">desk {VERSION} ballast plate, '
-               f'mild steel {PLATE_T:.0f} mm, 1:1, mm. 4 holes 3.4 mm countersunk 90 deg on the bottom face '
-               f'(M3 x 25 flat head).</text>')
-    out.append(f'<text x="5" y="{h - 10:.1f}" font-size="5" font-family="sans-serif">size {np.ptp(pts[:, 0]):.1f} x '
-               f'{np.ptp(pts[:, 1]):.1f} mm, mass {ballast_plate().volume() * STEEL / 1000:.2f} kg. The bar below is '
-               f'50 mm.</text>')
+    out.append(f'<text x="5" y="{h - 18:.1f}" font-size="5" font-family="sans-serif">desk {VERSION}, mild steel '
+               f'{PLATE_T:.0f} mm, 1:1, mm. Left: base plate, cut 1, {size[0]:.1f} x {size[1]:.1f} mm, '
+               f'{ballast_plate().volume() * STEEL / 1000:.2f} kg; 4 holes 3.4 mm (M3) and 2 holes 4.5 mm (M4), '
+               f'countersunk 90 deg on the bottom face.</text>')
+    out.append(f'<text x="5" y="{h - 10:.1f}" font-size="5" font-family="sans-serif">Right: counterweight, cut '
+               f'{CW["layers"]}, {counterweight().volume() * STEEL / 1000 / CW["layers"]:.2f} kg each, 2 holes 4.5 mm. '
+               f'The bar below is 50 mm.</text>')
     out.append(f'<line x1="5" y1="{h - 4:.1f}" x2="55" y2="{h - 4:.1f}" stroke="#000" stroke-width="0.5"/>')
     out.append("</svg>")
     fn.write_text("\n".join(out))
@@ -1052,15 +1156,15 @@ def base_lid() -> Manifold:
     cut += box(ex - 3.2, ex + 3.2, ey + CUP_R - 1.0, ey + CUP_R + 2.2, zt - 1, HB - 2.0)   # key way
     for x, y in LID_POSTS:
         cut += cyl(1.25, FLOOR - 1, FLOOR + 0.3 + PLATE_SCREW_IN, x, y)   # M3 tapped from below
-    vx, vy = LID_VENT                                                   # vents at the back corner, never under the foot of the tower
+    vx, vy = LID_VENT                                                   # vents on the tail, never under the foot of the tower
     for k in range(-2, 3):
         cut += box(vx + 8 * k - 1.5, vx + 8 * k + 1.5, vy - 18, vy + 18, zt - 1, HB + 1)
     return s - cut
 
 
 def yaw_arc_limits():
-    """Yaw sector arc in its own frame (tower frame, x forward); the drum is at world -90 deg."""
-    c = -90.0 - (YAW[0] + YAW[1]) / 2
+    """Yaw sector arc in its own frame (it turns with the yaw shaft); the drum is at world YAW_DRUM_A."""
+    c = YAW_DRUM_A - (YAW[0] + YAW[1]) / 2
     half = (YAW[1] - YAW[0]) / 2 + 8.0
     return c - half, c + half
 
@@ -1127,7 +1231,7 @@ def yaw_stop_screw(theta) -> Manifold:
 def yaw_cable(theta) -> Manifold:
     a0, a1 = yaw_arc_limits()
     zc = YS_Z0 + SEC_T - RIM_H / 2
-    contact = -90.0 - theta
+    contact = YAW_DRUM_A - theta
     r = YAW_R + CABLE_D / 2
     m = Manifold()
     for lo, hi in ((a0, contact - 2), (contact + 2, a1)):
@@ -1142,7 +1246,7 @@ def yaw_drum() -> Manifold:
     tr = (zc - 4.0, zc + 4.0)
     # drum() builds with the shaft toward -z from `face`; mirror for a shaft pointing up
     d = drum(-F_YAW, (-tr[1], -tr[0])).mirror([0, 0, 1])
-    return d.translate([0, -C_Y, 0])
+    return d.translate([*YAW_MOTOR, 0])
 
 
 def yaw_shaft(theta=0.0) -> Manifold:
@@ -1383,7 +1487,7 @@ def bal_clearance() -> list:
 
 
 # ================================================================ assembly
-MOUNT = 26.0                           # the tower sits this far round on the base at yaw 0 (d7): the tower angle runs -4..56 deg
+MOUNT = 90.0                           # the tower sits this far round on the base at yaw 0: its reach (tower x) points to the front, +y (d8)
 
 
 def place_tower(m: Manifold, theta: float) -> Manifold:
@@ -1447,17 +1551,18 @@ def base_items(theta, lid=True):
     for z in (FLOOR + 3.0, HB - LID_T - 6.0):
         it.append((f"bearing_yaw_{int(z)}", "steel", cyl(P.BRG_OD / 2, z, z + P.BRG_W) - cyl(4, z - 1, z + 8)))
     it.append(("ballast_plate", "steel", ballast_plate()))
-    it.append(("motor_yaw", "motor", motor(F_YAW, toward=-1).translate([0, -C_Y, 0])))
+    it.append(("ballast_counterweight", "steel", counterweight()))
+    it.append(("motor_yaw", "motor", motor(F_YAW, toward=-1).translate([*YAW_MOTOR, 0])))
     it.append(("drum_yaw", "print2", yaw_drum()))
     it.append(("cable_yaw", "cable", yaw_cable(theta)))
     for k, at in enumerate(BTS_AT):
         pcb, sink = P.bts_model(*at)
         it += [(f"bts7960_{k}", "pcb", pcb), (f"bts7960_sink_{k}", "alu", sink)]
-    w, d = P.ESP_PCB[1], P.ESP_PCB[0]                  # board, and the module 3 mm in from the edges
+    w, d = P.ESP_PCB[0], P.ESP_PCB[1]                  # board, and the module 3 mm in from the edges
     esp = P.board(w, d, P.PCB_T, P.BOARD_Z) + P.board(w - 6, d - 6, 3.0, P.BOARD_Z + P.PCB_T)
     it.append(("esp32", "pcb2", esp.translate([*ESP_AT, 0])))
     zf = HB - ESTOP_SINK                               # collar inside the cup, button above the lid
-    it.append(("e_stop", "estop", cyl(20, zf, HB, *ESTOP_AT) + cyl(14, HB, HB + 18, *ESTOP_AT) +
+    it.append(("e_stop", "estop", cyl(20, zf, zf + 14, *ESTOP_AT) + cyl(14, zf + 14, zf + 32, *ESTOP_AT) +
                cyl(11, zf - 46, zf, *ESTOP_AT)))
     return it
 
@@ -1555,7 +1660,7 @@ def sweep(n=7, yaws=(YAW[0], 0.0, YAW[1])) -> dict:
                 key = f"{a} / {b}"
                 if v > worst.get(key, (0,))[0]:
                     worst[key] = (v, [round(xy[0]), round(xy[1])], th)
-    return dict(poses=n * n * len(yaws), yaw_deg=list(yaws), colliding_pairs=hits,
+    return dict(poses=len(workspace_grid(n)) * len(yaws), yaw_deg=list(yaws), colliding_pairs=hits,
                 worst={k: dict(mm3=v[0], handle_plane_mm=v[1], yaw_deg=v[2]) for k, v in worst.items()})
 
 
@@ -1723,8 +1828,9 @@ def force_map(n=9) -> dict:
     the arms, and the yaw torque for 10 N sideways at the handle, over the workspace."""
     h = 1e-3
     rows = []
-    lines = np.zeros((2, len(BAL_HOLES), 2, n * n))         # joint, hole, (L, dL/dq), grid point
-    for g, xy in enumerate(workspace_grid(n)):
+    grid = workspace_grid(n)
+    lines = np.zeros((2, len(BAL_HOLES), 2, len(grid)))     # joint, hole, (L, dL/dq), grid point
+    for g, xy in enumerate(grid):
         q = FB.ik(plane_to_sim(xy))
         J = FB.jacobian(q)
         tau_f = F_TARGET * np.linalg.norm(J, axis=0)        # worst direction, per joint
@@ -1755,7 +1861,7 @@ def force_map(n=9) -> dict:
     tmy = ty / (RATIO_Y * CAPSTAN_EFF) + MOTOR_FRICTION
     k = int(np.argmax(tj.max(axis=1)))
     return dict(
-        grid=f"{n} x {n}", force_N=F_TARGET,
+        grid=f"{n} x {n} less the cut corner, {len(grid)} points", force_N=F_TARGET,
         joint_torque_worst_Nm=round(float(tj.max()), 2),
         joint_torque_from_gravity_worst_Nm=round(float(tg.max()), 2),
         worst_at_plane_mm=[round(v) for v in rows[k][0]],
@@ -1824,28 +1930,31 @@ def balance(G, lines) -> dict:
 
 
 def tipping() -> dict:
-    """Centre of pressure on the desk with the user pressing 10 N down at the hand, and with
-    10 N pushed outward at the hand, at the worst workspace corner and yaw angle."""
-    items, _ = assembly()
-    base_names = {n for n, _, _ in base_items(0.0)}
-    M, c = 0.0, np.zeros(3)
-    mt, ct, mb, cb = 0.0, np.zeros(2), 0.0, np.zeros(2)          # turning part and base, mass and xy moment
-    for n, _, m in items:
-        mm = _mass(n, m)
-        cm = to_trimesh(m).center_mass
-        M += mm
-        c += mm * cm
-        if n in base_names:
-            mb, cb = mb + mm, cb + mm * cm[:2]
-        else:
-            mt, ct = mt + mm, ct + mm * cm[:2]
-    c /= M
-    cb /= mb
-    a0 = math.radians(-MOUNT)                                    # assembly() is at yaw 0: back to the tower frame
-    ct = np.array([[math.cos(a0), -math.sin(a0)], [math.sin(a0), math.cos(a0)]]) @ (ct / mt)
+    """Centre of pressure on the desk for 10 N at the hand: pressed down, lifted, and pushed
+    level in eight directions, at every handle position of a grid and five yaw angles. The
+    base stays where it is; the tower turns, and the arms and the gimbal move with the
+    handle. The margin is the distance from the centre of pressure to the edge of the rubber
+    pad (its convex hull); negative means the unit tips."""
+    from scipy.spatial import ConvexHull  # noqa: E402
+
+    def lump(items):                                   # mass [g] and mass * xy of a list of parts
+        m, c = 0.0, np.zeros(2)
+        for n, _, part in items:
+            mm = _mass(n, part)
+            m += mm
+            c += mm * to_trimesh(part).center_mass[:2]
+        return m, c
+
+    mb, cb = lump(base_items(0.0))                                   # world frame
+    centre = (XJ + WS_C, ZM)
+    fixed = [(n, mat, to_tower(m)) for n, mat, m in tower_items(pose(centre)[4])] + [("pedestal", "shell", pedestal())]
+    mf, cf = lump(fixed)                                             # tower frame
+    grid = workspace_grid(5)
+    arms = {xy: lump([(n, mat, to_tower(m)) for n, mat, m in arm_items(xy)[0]]) for xy in grid}
+    ma = arms[grid[0]][0]
+    M = mb + mf + ma
     W = M / 1000 * G
     foot = np.asarray(to_trimesh(base_outline(0, 1, grow=-PAD_IN)).vertices)[:, :2]      # it stands on the rubber pad
-    from scipy.spatial import ConvexHull  # noqa: E402
     hull = foot[ConvexHull(foot).vertices]
 
     def margin(pt):
@@ -1856,38 +1965,190 @@ def tipping() -> dict:
             d.append(-(pt - a) @ nrm)
         return min(d)
 
-    hand_depth = GC_DEPTH
+    def turn(deg):
+        a = math.radians(deg)
+        return np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
 
-    def worst_case(W, extra=0.0):
-        cg_tower = mt * ct / (M + extra * 1000)                  # the part that turns, in the tower frame
-        cg_base = (mb * cb + extra * 1000 * np.array([0.0, -60.0])) / (M + extra * 1000)
-        W = W + extra * G
-        worst = (1e9, None)
-        for th in (YAW[0], 0.0, YAW[1]):
-            ta = math.radians(th + MOUNT)
-            R = np.array([[math.cos(ta), -math.sin(ta)], [math.sin(ta), math.cos(ta)]])
-            for xy in workspace_grid(5):
-                Hh = R @ np.array([xy[0], Y0 - hand_depth])
-                z = xy[1] + PLATE_T + PAD_T
-                cg = cg_base + R @ cg_tower
-                for case, fd, fh in (("10 N down", F_TARGET, 0.0), ("10 N outward", 0.0, F_TARGET)):
-                    u = Hh / np.linalg.norm(Hh)
-                    cop = (W * cg + fd * Hh + fh * z / 1000 * 1000 * u) / (W + fd)
-                    mg = margin(cop)
-                    if mg < worst[0]:
-                        worst = (mg, dict(case=case, handle_plane_mm=[round(v) for v in xy], yaw_deg=th))
-        return worst
-
-    worst = worst_case(W)
-    ballast = 0.0                       # steel at the middle of the base floor, until it stands
-    while worst_case(W, ballast)[0] < 5.0 and ballast < 30:
-        ballast += 0.25
-    return dict(mass_kg=round(M / 1000, 2), cg_world_mm=[round(float(v)) for v in c],
-                worst_margin_mm=round(float(worst[0]), 1), worst=worst[1],
+    r2 = math.sqrt(0.5)
+    by_case, worst, cgs = {}, (1e9, None), []
+    for th in (YAW[0], YAW[0] / 2, 0.0, YAW[1] / 2, YAW[1]):
+        R = turn(th + MOUNT)
+        for xy in grid:
+            cg = (cb + R @ (cf + arms[xy][1])) / M
+            cgs.append(cg)
+            Hh = R @ np.array([xy[0], Y0 - GC_DEPTH])
+            z = xy[1] + PLATE_T + PAD_T                              # height of the hand above the desk
+            ur = Hh / np.linalg.norm(Hh)
+            ut = np.array([-ur[1], ur[0]])
+            cases = [("10 N down", (W * cg + F_TARGET * Hh) / (W + F_TARGET)),
+                     ("10 N up", (W * cg - F_TARGET * Hh) / (W - F_TARGET))]
+            for name, u in (("10 N away from the tower", ur), ("10 N toward the tower", -ur),
+                            ("10 N sideways", ut), ("10 N sideways", -ut),
+                            ("10 N diagonal", r2 * (ur + ut)), ("10 N diagonal", r2 * (ur - ut)),
+                            ("10 N diagonal", r2 * (-ur + ut)), ("10 N diagonal", r2 * (-ur - ut))):
+                cases.append((name, cg + F_TARGET * z / W * u))
+            for name, cop in cases:
+                mg = margin(cop)
+                info = dict(margin_mm=round(float(mg), 1), handle_plane_mm=[round(v) for v in xy], yaw_deg=th)
+                if mg < by_case.get(name, dict(margin_mm=1e9))["margin_mm"]:
+                    by_case[name] = info
+                if mg < worst[0]:
+                    worst = (mg, dict(case=name, handle_plane_mm=[round(v) for v in xy], yaw_deg=th))
+    cgs = np.array(cgs)
+    cg0 = (cb + turn(MOUNT) @ (cf + arms[min(grid, key=lambda q: abs(q[0] - centre[0]) + abs(q[1] - centre[1]))][1])) / M
+    return dict(mass_kg=round(M / 1000, 2), turning_mass_kg=round((mf + ma) / 1000, 2),
+                cg_world_mm=[round(float(v), 1) for v in cg0],
+                cg_sideways_range_mm=[round(float(cgs[:, 0].min()), 1), round(float(cgs[:, 0].max()), 1)],
+                cg_front_back_range_mm=[round(float(cgs[:, 1].min()), 1), round(float(cgs[:, 1].max()), 1)],
+                support_mm=dict(front=round(float(hull[:, 1].max()), 1), back=round(float(hull[:, 1].min()), 1),
+                                half_width=round(float(hull[:, 0].max()), 1)),
+                worst_margin_mm=round(float(worst[0]), 1), worst=worst[1], by_case=by_case,
                 stable_without_clamp=bool(worst[0] > 0),
-                extra_ballast_for_5mm_margin_kg=ballast,
                 ballast_plate_kg=round(ballast_plate().volume() * STEEL / 1000, 2),
-                note="negative margin: the centre of pressure leaves the base, it tips without the clamps")
+                note="world x is sideways (the arms are at -x), world y is front (+) and back (-); "
+                     "negative margin: the centre of pressure leaves the pad and the unit tips")
+
+
+def workspace_volume() -> Manifold:
+    """The space the gimbal centre reaches, world frame: the workspace profile turned about
+    the yaw axis over the yaw range (the frustum of the unit)."""
+    from manifold3d import CrossSection  # noqa: E402
+    m = Manifold.revolve(CrossSection([workspace_profile(24)]), 160, YAW[1] - YAW[0])
+    return m.rotate([0, 0, YAW[0] + MOUNT])
+
+
+def _low_arm(xy, ztop):
+    """The arm parts below ztop for the handle at plane xy, one solid, tower frame."""
+    slab = box(-700, 800, -700, 700, -60, ztop)
+    out = Manifold()
+    for n, _, m in arm_items(xy)[0]:
+        if not n.startswith(NOT_SOLID):
+            out += to_tower(m) ^ slab
+    return out
+
+
+def stop_clearance() -> dict:
+    """How far the arms stay from the base where they come closest: the lower proximal link
+    on its limit with the tower at the end of the yaw range, and the same at the hard stops
+    (STOP_OVER past the joint limit, 3 deg past the yaw range). The gap is found by growing
+    the base outline until it touches the arms."""
+    out = {}
+    y0 = ZM - WS / 2
+    for name, lim, over in (("at_the_limits", PHI_LOW_MIN, 0.0), ("at_the_hard_stops", PHI_LOW_MIN - STOP_OVER, 3.0)):
+        arms = []
+        for y in np.linspace(y0, _limit_y(lim), 7):
+            arms.append(_low_arm((_limit_x(y, lim), float(y)), HB + 8.0))
+        gap = None
+        for g in (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0):
+            body = base_outline(-PLATE_T, HB, grow=g)
+            hit = any((place_tower(a, th) ^ body).volume() > 0.05 for a in arms for th in (YAW[0] - over, YAW[1] + over))
+            if hit:
+                break
+            gap = g
+        estop = [m for n, _, m in base_items(0.0) if n == "e_stop"][0]
+        tower = pedestal() + to_tower(tower_cover())
+        v = max((place_tower(tower, th) ^ estop).volume() for th in (YAW[0] - over, YAW[1] + over))
+        out[name] = dict(lower_joint_deg=lim, yaw_deg=YAW[1] + over, touches=gap is None,
+                         gap_at_least_mm=gap, tower_over_e_stop_mm3=round(v, 1))
+    return out
+
+
+def plan_svg(fn: Path):
+    """Drawing of the workspace over the base: the plan (seen from above, the user at the
+    bottom) and the section in the arm plane. Millimetres."""
+    from manifold3d import CrossSection  # noqa: E402
+    out = []
+    W_, H_ = 1340.0, 700.0
+    out.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W_:.0f} {H_:.0f}" width="{W_:.0f}" '
+               f'font-family="sans-serif" font-size="13">')
+    out.append(f'<rect width="{W_:.0f}" height="{H_:.0f}" fill="#fff"/>')
+
+    def path(polys, tf, fill, stroke, sw=1.2, dash=None, op=1.0):
+        d = ""
+        for poly in polys:
+            d += "M" + " L".join("%.1f,%.1f" % tf(x, y) for x, y in poly) + " Z "
+        extra = f' stroke-dasharray="{dash}"' if dash else ""
+        out.append(f'<path d="{d}" fill="{fill}" fill-opacity="{op}" stroke="{stroke}" stroke-width="{sw}"{extra}/>')
+
+    def text(x, y, t, anchor="start", col="#222", size=13):
+        out.append(f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor}" fill="{col}" font-size="{size}">{t}</text>')
+
+    # ---- plan: page x = -world x (the arms are on the right, as the user sees them), page y = world y
+    cx, cy = 360.0, 210.0
+    plan = lambda x, y: (cx - x, cy + y)                             # noqa: E731
+    a0, a1 = math.radians(YAW[0] + MOUNT), math.radians(YAW[1] + MOUNT)
+    r0, r1 = XJ + WS_C - WS / 2, XJ + WS_C + WS / 2
+    wedge = [(r1 * math.cos(a), r1 * math.sin(a)) for a in np.linspace(a0, a1, 60)]
+    wedge += [(r0 * math.cos(a), r0 * math.sin(a)) for a in np.linspace(a1, a0, 60)]
+    zone = CrossSection()
+    for xy in workspace_grid(7):
+        low = _low_arm(xy, HB + 6.0)
+        if low.volume() > 0.01:
+            zone += low.project()
+    swept = CrossSection()
+    for th in np.linspace(YAW[0], YAW[1], 41):
+        swept += zone.rotate(float(th + MOUNT))
+    swept = swept ^ CrossSection.circle(r0 - 5.0, 180)                # outside this it is the handle itself, not the links
+    path(swept.simplify(0.4).to_polygons(), plan, "#d55e00", "none", 0, op=0.3)
+    path([wedge], plan, "#0072b2", "#0072b2", 1.5, op=0.14)
+    base = base_outline(0, 1).slice(0.5).to_polygons()
+    path(base, plan, "#3a3d42", "#111", 1.2, op=0.9)
+    pad = np.asarray(to_trimesh(base_outline(0, 1, grow=-PAD_IN)).vertices)[:, :2]
+    from scipy.spatial import ConvexHull  # noqa: E402
+    path([pad[ConvexHull(pad).vertices]], plan, "none", "#f0e442", 1.4, dash="6 4")
+    tower = CrossSection([_ped_rect(0.0)]).rotate(MOUNT).to_polygons()
+    path(tower, plan, "#8a8f98", "#111", 1.0, op=0.55)
+    for a in (a0, (a0 + a1) / 2, a1):
+        x, y = plan(r1 * math.cos(a) * 1.04, r1 * math.sin(a) * 1.04)
+        out.append(f'<line x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" stroke="#0072b2" stroke-width="0.8" stroke-dasharray="3 4"/>')
+    out.append(f'<circle cx="{cx}" cy="{cy}" r="4" fill="#fff" stroke="#111"/>')
+    tp = tipping()
+    gx, gy = plan(*tp["cg_world_mm"])
+    out.append(f'<circle cx="{gx:.1f}" cy="{gy:.1f}" r="5" fill="#f0e442" stroke="#111"/>')
+    text(40, 30, f"Plan, seen from above (desk {VERSION})", size=16)
+    text(cx, cy + r1 + 40, "user", "middle")
+    text(cx, cy + 330, f"workspace: {r0:.0f} to {r1:.0f} mm from the yaw axis, yaw +-{YAW[1]:.0f} deg", "middle", "#0072b2")
+    text(cx, cy + 348, f"{2 * r1 * math.sin(math.radians(YAW[1])):.0f} mm wide at the far edge, the same on both sides", "middle", "#0072b2")
+    text(cx - 350, cy - 150, "red: where the arms pass below the", "start", "#b34e00")
+    text(cx - 350, cy - 134, "top of the base (links and elbow,", "start", "#b34e00")
+    text(cx - 350, cy - 118, "inside the near edge of the workspace)", "start", "#b34e00")
+    text(cx + 110, cy - 150, f"base {2 * FRONT_R:.0f} mm head, {2 * BASE_X:.0f} mm tail,", "start")
+    text(cx + 110, cy - 134, f"{FRONT_R - BASE_Y[0]:.0f} mm long; dashed: support outline", "start")
+    text(cx + 110, cy - 118, f"(hull of the rubber pad); yellow dot:", "start")
+    text(cx + 110, cy - 102, f"centre of mass, {abs(tp['cg_world_mm'][0]):.0f} mm to the arm side", "start")
+    x, y = plan(0, -r1 * 0.0)
+    out.append(f'<line x1="{cx - 320}" y1="{H_ - 40}" x2="{cx - 220}" y2="{H_ - 40}" stroke="#111" stroke-width="2"/>')
+    text(cx - 270, H_ - 22, "100 mm", "middle")
+
+    # ---- section in the arm plane: page x = plane x, page y = -height
+    sx0, sy0 = 860.0, 640.0
+    sec = lambda x, y: (sx0 + x, sy0 - y - PLATE_T - PAD_T)          # noqa: E731
+    out.append(f'<line x1="{sx0 - 190}" y1="{sy0}" x2="{sx0 + 470}" y2="{sy0}" stroke="#111" stroke-width="1.5"/>')
+    path([[(BASE_Y[0], -PLATE_T), (FRONT_R, -PLATE_T), (FRONT_R, HB), (BASE_Y[0], HB)]], sec, "#3a3d42", "#111", 1.0, op=0.9)
+    path([[(CH_X[0] - G1, PED_Z[1]), (CH_X[1] + G1, PED_Z[1]), (CH_X[1] + G1, CH_Y[1] + G1), (CH_X[0] - G1, CH_Y[1] + G1)]],
+         sec, "#8a8f98", "#111", 1.0, op=0.55)
+    path([workspace_profile(24)], sec, "#0072b2", "#0072b2", 1.5, op=0.14)
+    path([workspace_profile(2, lim=-180.0)], sec, "none", "#0072b2", 0.8, dash="3 4")
+    q, A, B, P_, phi, psi = pose((XJ + WS_C, ZM))
+    for i in range(2):
+        pts = [sec(*A[i]), sec(*B[i]), sec(*P_)]
+        out.append('<polyline points="%s" fill="none" stroke="#555" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.6"/>'
+                   % " ".join("%.1f,%.1f" % p for p in pts))
+    for jx, jy in JOINTS:
+        x, y = sec(jx, jy)
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="#fff" stroke="#111"/>')
+    x, y = sec(*P_)
+    out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" fill="#f2b632" stroke="#111"/>')
+    text(sx0 - 180, 30, "Section in the arm plane", size=16)
+    kept = 100 * CrossSection([workspace_profile(24)]).area() / WS ** 2
+    text(sx0 + 150, sy0 - ZM - WS / 2 - 30, f"workspace {WS:.0f} x {WS:.0f} mm, {kept:.0f} % kept", "start", "#0072b2")
+    text(sx0 + 225, sy0 - 112, "corner cut off: the lower link", "start", "#0072b2")
+    text(sx0 + 225, sy0 - 96, f"is held at {PHI_LOW_MIN:.0f} deg or above", "start", "#0072b2")
+    text(sx0 + 200, sy0 + 20, "desk", "start")
+    text(sx0 - 150, sy0 - 60, "base", "start", "#fff")
+    text(sx0 - 60, sy0 - 300, "tower", "start", "#111")
+    out.append("</svg>")
+    fn.write_text("\n".join(out))
 
 
 def stress() -> list:
@@ -1985,6 +2246,9 @@ def export_scenes(out: Path):
 
     items, st = assembly()
     scene("assembly", items)
+    scene("frustum", items + [("workspace", "frustum", workspace_volume())])
+    man["workspace"] = dict(profile_mm=[[round(x, 1), round(y, 1)] for x, y in workspace_profile(24)], yaw_deg=list(YAW),
+                            mount_deg=MOUNT)
     reach = (XJ + WS_C + WS / 2 - 15, ZM + WS / 2 - 15)
     items_r, _ = assembly(reach, YAW[1])
     scene("reach", items_r)
@@ -2010,7 +2274,12 @@ def main():
     import time
     t = time.time()
     res = dict(version=VERSION, material=MATERIAL, status="model checks only, nothing printed or bought yet",
-               geometry=dict(L1=L1, L2=L2, d=D, workspace=f"{WS:.0f} x {WS:.0f} mm, upright",
+               geometry=dict(L1=L1, L2=L2, d=D, workspace=f"{WS:.0f} x {WS:.0f} mm upright, less the near low corner",
+                             lower_joint_min_deg=PHI_LOW_MIN,
+                             workspace_kept_percent=round(100 * sum(a * d - b * c for (a, b), (c, d) in zip(
+                                 workspace_profile(48), workspace_profile(48)[1:] + workspace_profile(48)[:1])) / 2 / WS ** 2, 1),
+                             workspace_volume_litre=round(workspace_volume().volume() / 1e6, 1),
+                             base_mm=dict(head_diameter=2 * FRONT_R, tail_width=2 * BASE_X, length=FRONT_R - BASE_Y[0]),
                              yaw_deg=list(YAW), base_joint_height_mm=[ZL, ZU],
                              joint_range_deg=[[round(a, 1) for a in r] for r in PHI],
                              gimbal_deg=dict(A=list(GIMBAL["A"]), B=list(GIMBAL["B"]), C="free"),
@@ -2023,6 +2292,7 @@ def main():
     res["print"] = export()
     ballast_plate_svg(RELEASE / "ballast_plate.svg")
     to_trimesh(ballast_plate()).export(RELEASE / "ballast_plate_steel.stl")
+    to_trimesh(counterweight()).export(RELEASE / "counterweight_steel.stl")
     print("print report", round(time.time() - t, 1))
     res["interference_centre_pose"] = overlaps(assembly()[0])
     res["sweep"] = sweep()
@@ -2031,14 +2301,16 @@ def main():
     print("gimbal sweep", round(time.time() - t, 1), res["gimbal_sweep"]["colliding_pairs"])
     res["hand_sweep"] = hand_sweep()
     print("hand sweep", round(time.time() - t, 1), res["hand_sweep"]["colliding_pairs"])
+    res["stop_clearance"] = stop_clearance()
     res["must_collide"] = must_collide()
     res["balance_clearance"] = bal_clearance()
     res["force"] = force_map()
     res["tipping"] = tipping()
     res["stress"] = stress()
+    plan_svg(RELEASE / "workspace_plan.svg")
     (RELEASE / "checks.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     export_scenes(HERE / "build")
-    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "must_collide", "balance_clearance", "force", "tipping", "stress")},
+    print(json.dumps({k: res[k] for k in ("interference_centre_pose", "stop_clearance", "must_collide", "balance_clearance", "force", "tipping", "stress")},
                      indent=1, default=float))
     print("sweep", json.dumps(res["sweep"], indent=1))
     print("gimbal sweep", json.dumps(res["gimbal_sweep"], indent=1))
