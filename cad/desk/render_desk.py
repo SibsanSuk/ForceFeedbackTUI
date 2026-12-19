@@ -27,21 +27,30 @@ def shot(man, key, product, target, direction, dist, name, lens=50, ortho=None, 
 
 
 def main():
+    import math
     man = json.loads((RB.BUILD / "manifest.json").read_text())
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    al = math.radians(man.get("mount_deg", 26.0))        # d7: the tower sits turned on the base
+
+    def tw(x, y, z):                                     # tower frame at yaw 0 -> world
+        return (x * math.cos(al) - y * math.sin(al), x * math.sin(al) + y * math.cos(al), z)
+
     g = man["gimbal_world_mm"]
-    shot(man, "balance", False, (25.0, 30.0, 262.0), (0.25, -1.0, 0.2), 0.62, "desk_balance")
+    h, t = man["handle_world_mm"], man["tower_world_mm"]
+    mid = [(h[0] + t[0]) / 2, (h[1] + t[1]) / 2, 240.0]
+    shot(man, "balance", False, tw(25.0, 30.0, 262.0), tw(0.25, -1.0, 0.2), 0.62, "desk_balance")
     if "balance" in only:
         return
-    shot(man, "gimbal", True, g, (0.8, 1.0, 0.5), 0.5, "desk_gimbal")
-    shot(man, "gimbal_open", False, g, (0.25, 1.0, 0.85), 0.42, "desk_gimbal_open")
+    shot(man, "gimbal", True, g, tw(0.75, -1.0, 0.5), 0.5, "desk_gimbal")
+    shot(man, "gimbal_open", False, g, tw(0.9, -0.8, 0.9), 0.42, "desk_gimbal_open")
     if "gimbal" in only:
         return
-    tgt = (130.0, 60.0, 240.0)
-    shot(man, "assembly", True, tgt, (0.62, 1.0, 0.42), 1.35, "desk_assembly")
-    shot(man, "reach", True, (150.0, 110.0, 245.0), (0.62, 1.0, 0.42), 1.3, "desk_reach")
-    shot(man, "assembly", True, (40.0, 20.0, 205.0), (-0.9, -1.0, 0.45), 1.35, "desk_rear")
-    shot(man, "open", False, (-20.0, 30.0, 220.0), (-0.75, -1.0, 0.35), 0.8, "desk_open")
+    shot(man, "assembly", True, mid, tw(1.0, 0.75, 0.42), 1.5, "desk_assembly")
+    shot(man, "reach", True, mid, tw(0.9, -0.9, 0.4), 1.6, "desk_reach")
+    shot(man, "assembly", True, mid, tw(0.8, -1.0, 0.45), 1.5, "desk_side")
+    shot(man, "assembly", True, [mid[0] * 0.6, mid[1] * 0.6, 205.0], tw(-1.0, -0.6, 0.45), 1.5, "desk_rear")
+    shot(man, "assembly", True, [mid[0], mid[1], 150.0], (0.0, -0.05, 1.0), 1.7, "desk_top")
+    shot(man, "open", False, tw(-20.0, 30.0, 220.0), tw(-0.75, -1.0, 0.35), 0.8, "desk_open")
     shot(man, "base", False, (0.0, -40.0, 50.0), (0.25, -0.6, 1.0), 0.65, "desk_base_open", hide=("e_stop",))
 
 main()

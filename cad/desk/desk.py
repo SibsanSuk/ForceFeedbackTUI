@@ -4,9 +4,11 @@ on its base, so the handle moves in 3-D like a 3-D mouse with force feedback on 
     cd cad/desk && ../../.venv/bin/python desk.py
 
 Frames (millimetres)
-  world  x toward the user, y to the side the arms are on, z up, z = 0 on the desk.
-         The yaw axis is the z axis.
-  tower  the world frame turned by the yaw angle about z. Everything above the base lid.
+  world  the base: the round front is +y, the box is at -y, z up, z = 0 under the base
+         tray. The yaw axis is the z axis.
+  tower  the world frame turned by MOUNT + the yaw angle about z. Everything above the base
+         lid. Tower x is the reach direction of the arms (toward the user), tower y the side
+         the arm plane is on.
   plane  the frame of the upright mechanism: x = tower x, y = tower z (up), and
          z = depth into the tower, measured from the outer face of the front plate.
          to_tower() turns a plane-frame part into the tower frame (tower y = Y0 - depth).
@@ -28,6 +30,13 @@ d6 reshapes the shell and the base only (the mechanism is the same as d5): the c
 is a neck that lofts from a round foot to the tower, the lid has no screws on top (its posts
 take the screws from below), a skirt ring hides the steel plate, the clamp ears are gone, the
 e-stop sits in a cup, and the DC socket, the USB port and a power switch share one wall.
+d7 turns the gimbal to the other side of the arm plane: the A hub now sits behind the
+lower distal link, so the gimbal centre is 11 mm from the plane through the yaw axis instead
+of 278 mm out to the side, and the yaw axis moves the handle purely sideways. The gimbal
+needs room beside the tower, so the workspace starts 190 mm out (was 128) and the links grow
+to 200 and 280 mm to keep it 250 mm square. The tower is mounted MOUNT round on the base and
+the yaw range is +-30 deg: inside that window the arms pass the box of the base and the hand
+never comes over it, see hand_sweep().
 """
 from __future__ import annotations
 
@@ -49,19 +58,19 @@ import parts as P  # noqa: E402
 from fivebar import FiveBar  # noqa: E402
 from parts import BEVEL, bbox, box, ccyl, cyl, hcyl, hexagon, pie, polar  # noqa: E402
 
-VERSION = "d6"
+VERSION = "d7"
 MATERIAL = "PLA"
 RELEASE = HERE / "versions" / VERSION
 
 # ---------------------------------------------------------------- mechanism
-L1, L2, D = 180.0, 240.0, 90.0       # proximal, distal, distance between the two base joints
-WS, WS_C = 250.0, 240.0              # workspace side, and its centre from the base-joint line
+L1, L2, D = 200.0, 280.0, 90.0       # proximal, distal, distance between the two base joints
+WS, WS_C = 250.0, 302.0              # workspace side, and its centre from the base-joint line (near edge at plane x 190)
 FB = FiveBar(L1 / 1000, L2 / 1000, D / 1000)
 XJ = 13.0                            # plane x of both base joints
 ZM = 262.0                           # plane y (height) halfway between the base joints
 ZL, ZU = ZM - D / 2, ZM + D / 2      # lower and upper base joint
 Y0 = 90.0                            # tower y of the outer face of the front plate
-YAW = (-40.0, 40.0)                  # range of the yaw axis [deg]
+YAW = (-30.0, 30.0)                  # range of the yaw axis [deg]
 F_TARGET = 10.0                      # force at the handle [N]
 
 # ---------------------------------------------------------------- capstans
@@ -158,8 +167,8 @@ def workspace_grid(n=7):
     return [(x, y) for y in ys for x in xs]
 
 
-def _psi_up(n=21):
-    return [pose(p)[5][1] for p in workspace_grid(n)]
+def _psi_low(n=21):
+    return [pose(p)[5][0] for p in workspace_grid(n)]
 
 
 def phi_range(i, n=41):
@@ -168,8 +177,8 @@ def phi_range(i, n=41):
 
 
 PHI = [phi_range(0), phi_range(1)]
-PSI_REF = pose((XJ + WS_C, ZM))[5][1]      # upper distal link angle at the workspace centre (gimbal A = 0)
-PSI_SPAN = (min(_psi_up()) - PSI_REF, max(_psi_up()) - PSI_REF)
+PSI_REF = pose((XJ + WS_C, ZM))[5][0]      # lower distal link angle at the workspace centre (gimbal A = 0)
+PSI_SPAN = (min(_psi_low()) - PSI_REF, max(_psi_low()) - PSI_REF)
 
 
 def arc_limits(i) -> tuple[float, float]:
@@ -471,25 +480,26 @@ def proximal(i, phi) -> Manifold:
 
 
 def distal_low(B, P_, psi) -> Manifold:
-    """Lower distal link (layer B): M8 clamped at the lower elbow, two 608 at the handle."""
+    """Lower distal link (layer B): M8 clamped at the lower elbow. At the handle a disc on its
+    back face carries the A-axis end stops of the gimbal; the handle bolt clamps this link and
+    runs on inward as the gimbal A axis (d7: the gimbal is behind the arm plane)."""
     z0, z1 = LAY_B
     s = _bar(B, PIN_R, P_, END_R, z0, z1)
+    s += ccyl(DISC_R, z0, A_FACE, top=1.5, bottom=1.5, x=P_[0], y=P_[1])          # gimbal disc, full height so it prints flat
+    for blk in a_stop_blocks():
+        s += blk.rotate([0, 0, psi - PSI_REF]).translate([P_[0], P_[1], 0])
     cut = cyl(4.2, z0 - 1, z1 + 1, *B) + cyl(P.M8_HEAD_D / 2 + 0.5, z0 - 1, z0 + P.M8_HEAD_H, *B)
-    cut += _bearings_cut(z0, z1, *P_)
+    cut += cyl(4.2, z0 - 1, A_FACE + 10, *P_)
     return s - cut
 
 
 def distal_up(B, P_, psi) -> Manifold:
-    """Upper distal link (layer C). At the handle a disc carries the A-axis end stops of the
-    gimbal; the handle bolt (A_BOLT) clamps this link and runs on out as the gimbal A axis.
-    At the upper elbow a separate spacer (elbow_spacer) fills layer B, so this part prints flat."""
+    """Upper distal link (layer C): M8 clamped at the upper elbow, two 608 at the handle. At
+    the upper elbow a separate spacer (elbow_spacer) fills layer B, so this part prints flat."""
     z0, z1 = LAY_C
     s = _bar(B, PIN_R, P_, END_R, z0, z1)
-    s += ccyl(DISC_R, -A_FACE, z1, bottom=1.5, x=P_[0], y=P_[1])                  # gimbal disc
-    for blk in a_stop_blocks():
-        s += blk.rotate([0, 0, psi - PSI_REF]).translate([P_[0], P_[1], 0])
     cut = cyl(4.2, z0 - 30, LAY_B[1] + 1, *B) + cyl(P.M8_HEAD_D / 2 + 0.5, z0 - 30, z0 + P.M8_HEAD_H, *B)
-    cut += cyl(4.2, -A_FACE - 10, z1 + 1, *P_)
+    cut += _bearings_cut(z0, z1, *P_)
     return s - cut
 
 
@@ -500,10 +510,12 @@ def distal_up(B, P_, psi) -> Manifold:
 #   C  along plane x at A = B = 0: the stylus roll, pin fixed in the stylus
 # Every joint is the same stack along its own axis w (outward from the part that holds the pin):
 #   hub with two 608 [h, h+16] | nyloc nut | bolt tip + magnet holder | MT6701 board | cap
-# For A the pin is held by the part inside (distal_up) and the hub turns; for B and C the pin
+# For A the pin is held by the part inside (distal_low) and the hub turns; for B and C the pin
 # is held by the part inside (inner yoke, stylus) and the hub stays with the part outside.
 # G frame: origin at C, axes parallel to the plane frame.
-A_FACE = 64.0                       # outer face of the distal_up disc (plane depth -64)
+# d7: the A stack runs inward (w = plane depth), behind the arms and beside the tower, so C
+# lies close to the plane through the yaw axis.
+A_FACE = LAY_B[1] + 4.0             # back face of the distal_low disc (plane depth)
 DISC_R = 26.0
 HUB_L, HUB_RG = 16.0, 16.0          # joint hub length and radius
 NUT_GAP, NUT_H, TIP_OVER = 0.5, 6.5, 3.2
@@ -511,7 +523,8 @@ CAP_L = 19.2                        # cap from the hub face to its outer face
 GA_H0 = A_FACE + 1.0                # A hub, w = plane depth
 GB_H0, GC_H0 = 48.5, 32.0           # B hub (in the A yoke plate) along G y, C hub along G -x
 D_CAP = 88.0                        # gimbal centre to the outer face of cap A: the stylus end swings past it up to B = 74 deg
-GC_DEPTH = -(GA_H0 + HUB_L + CAP_L + D_CAP)      # plane z of C
+GC_DEPTH = GA_H0 + HUB_L + CAP_L + D_CAP         # plane z of C
+A_HEAD = LAY_C[0] - 0.8             # under the head of the handle bolt, in front of distal_up
 PLATE_Y = (GB_H0, GB_H0 + 16.0)     # A yoke plate above the inner yoke: it is the B hub
 PLATE_Z = -22.0                     # its reach along G z beyond C (the other end runs to the A hub)
 PLATE_HW = 18.0
@@ -519,7 +532,7 @@ B_STOP = dict(r=(19.0, 26.0), y=38.0, w=6.0, at=42.0)      # blocks under the pl
 BOSS_Y = (23.0, GB_H0 - 1.0)        # inner yoke boss on the B axis that holds the B bolt head
 CAP_R = 15.0
 STY_R, STY_X = 14.0, (-31.0, 80.0)  # stylus radius and extent along G x
-# A is read against distal_up, and distal_up itself turns by PSI_SPAN over the workspace, so
+# A is read against distal_low, and distal_low itself turns by PSI_SPAN over the workspace, so
 # A needs about +-110 deg for the stylus to tilt +-60 deg from level everywhere.
 GIMBAL = dict(A=(-110.0, 110.0), B=(-70.0, 70.0), C=None)   # encoder ranges [deg]; C turns freely
 A_STOP = dict(r=(19.0, 25.5), w=6.0, at=266.0)              # stop blocks on the disc, see a_stop_blocks
@@ -595,8 +608,8 @@ def stack_moving(h0) -> list:
 
 
 # local joint frame -> G frame
-def to_g_a(m):      # w = plane depth (outward), G z = -w - GC_DEPTH
-    return m.rotate([180, 0, 0]).translate([0, 0, -GC_DEPTH])
+def to_g_a(m):      # w = plane depth (inward), G z = w - GC_DEPTH; half a turn keeps the cap's wire exit away from the web
+    return m.rotate([0, 0, 180]).translate([0, 0, -GC_DEPTH])
 
 
 def to_g_b(m):      # w = G y
@@ -608,12 +621,12 @@ def to_g_c(m):      # w = -G x
 
 
 def a_stop_blocks() -> list:
-    """Blocks on the outer face of the disc (link frame at PSI_REF, around the handle axis):
+    """Blocks on the back face of the disc (link frame at PSI_REF, around the handle axis):
     the A yoke web runs into them just past the A range. The two overlap into one block."""
     r0, r1 = A_STOP["r"]
     out = []
     for a in (A_STOP["at"], 180.0 - A_STOP["at"]):
-        blk = bbox(r0, r1, -A_STOP["w"] / 2, A_STOP["w"] / 2, -A_FACE - 6.0, -A_FACE + 0.5, r=1.0, top=0.0, bottom=1.0)
+        blk = bbox(r0, r1, -A_STOP["w"] / 2, A_STOP["w"] / 2, A_FACE - 0.5, A_FACE + 6.0, r=1.0, top=1.0, bottom=0.0)
         out.append(blk.rotate([0, 0, a]))
     return out
 
@@ -629,10 +642,10 @@ def b_stop_blocks() -> list:
 def a_yoke() -> Manifold:
     """G frame. Hub on the A axis, a web up to the plate, the plate out over C. The plate is
     the B hub (two 608) and carries the B stop blocks underneath."""
-    zA0, zA1 = -GA_H0 - HUB_L - GC_DEPTH, -GA_H0 - GC_DEPTH
+    zA0, zA1 = GA_H0 - GC_DEPTH, GA_H0 + HUB_L - GC_DEPTH                  # the hub is on the -z side of C (d7)
     s = to_g_a(hub(GA_H0))
     s += bbox(-HUB_RG, HUB_RG, 0.0, PLATE_Y[1], zA0, zA1, r=3.0, top=1.0, bottom=1.0)                  # web
-    s += bbox(-PLATE_HW, PLATE_HW, PLATE_Y[0], PLATE_Y[1], PLATE_Z, zA1, r=0.6, top=0.6, bottom=0.6)  # plate
+    s += bbox(-PLATE_HW, PLATE_HW, PLATE_Y[0], PLATE_Y[1], zA0, -PLATE_Z, r=0.6, top=0.6, bottom=0.6)  # plate
     s += to_g_b(ccyl(PLATE_HW, PLATE_Y[0], PLATE_Y[1], top=0.6, bottom=0.6))                           # round end
     for blk in b_stop_blocks():
         s += blk
@@ -683,7 +696,7 @@ def gimbal_items(A=0.0, B=0.0, C=0.0) -> list:
           ("stylus", "handle", RC(stylus())), ("stylus_plug", "handle", RC(stylus_plug()))]
     washer = lambda h0: cyl(5.5, h0 - 1.0, h0) - cyl(4.2, h0 - 2, h0 + 1)     # noqa: E731
     # (axis, hub, frame, turns the hub, turns the pin, bolt head face, hex head)
-    joints = (("A", GA_H0, to_g_a, RA, lambda m: m, -(LAY_B[1] + 0.8), True),
+    joints = (("A", GA_H0, to_g_a, RA, lambda m: m, A_HEAD, True),
               ("B", GB_H0, to_g_b, RA, RB, tip(GB_H0) - BOLTS["B"], True),
               ("C", GC_H0, to_g_c, RB, RC, tip(GC_H0) - BOLTS["C"], False))
     for ax, h0, tg, Rhub, Rpin, face, hexhead in joints:
@@ -861,6 +874,7 @@ def pedestal() -> Manifold:
     s += (ribs ^ outer) + ccyl(13.0, z0, z1, x=0, y=0)                  # ribs, screw bosses, hub on the yaw shaft
     cut = d_bore(z0 - 1, z1 + 1)
     cut += P.nut_slot(9.0, 90, -(z0 + 10), -z0).mirror([0, 0, 1])          # set screw, nut from below
+    cut = cut.rotate([0, 0, -MOUNT])                                       # the D flat stays where the yaw sector has it
     cut += pie(48, 60, 120, z1 - 6, z1 + 1, r_in=34)                    # wire pass from the chassis
     cut += box(CH_X[0] + 9, CH_X[0] + 31, Y0 - 43, Y0 - 29, z0 - 1, z1 + 1)       # second wire pass, down through the solid loft
     for side, d in COVER_TABS:                                         # screwdriver comes up through the neck
@@ -894,6 +908,7 @@ def base_outline(z0, z1, grow=0.0, top=0.0, bottom=0.0) -> Manifold:
 BTS_AT = ((-62.0, -35.0), (62.0, -35.0), (62.0, -95.0))
 ESP_AT = (-62.0, -95.0)                # USB toward the port wall (-x)
 ESTOP_AT = (74.0, -110.0)
+LID_VENT = (-70.0, -108.0)                # vent slots on the lid, opposite the e-stop
 ESTOP_SINK = 14.0                      # the collar of the e-stop sits this far below the lid top
 LID_POSTS = [(-96.0, -136.0), (96.0, -136.0), (-50.0, 50.0), (50.0, 50.0)]   # posts under the lid, M3 from below
 POST_R = 5.0
@@ -1030,16 +1045,16 @@ def base_lid() -> Manifold:
         s += cyl(POST_R, FLOOR + 0.3, zt + 0.1, x, y)
         s += Manifold.cylinder(8.0, POST_R, POST_R + 2.0, 48).translate([x, y, zt - 7.95])   # wider where it meets the lid
     cut = bearing_pocket(zt - 6.1, zt + 1.0) + cyl(6.5, zt, HB + 1)
-    cut += pie(48, 60, 120, zt - 1, HB + 1, r_in=34)                    # wire slot (tower turns +-40)
+    cut += pie(48, 60 + MOUNT, 120 + MOUNT, zt - 1, HB + 1, r_in=34)    # wire slot (tower turns +-40)
     ex, ey = ESTOP_AT
     cut += cyl(CUP_R + 0.2, zt - 1, HB + 1, ex, ey)                     # e-stop cup
     cut += Manifold.cylinder(2.3, CUP_R + 0.2, CUP_R + 2.5, 96).translate([ex, ey, HB - 2.2])
     cut += box(ex - 3.2, ex + 3.2, ey + CUP_R - 1.0, ey + CUP_R + 2.2, zt - 1, HB - 2.0)   # key way
     for x, y in LID_POSTS:
         cut += cyl(1.25, FLOOR - 1, FLOOR + 0.3 + PLATE_SCREW_IN, x, y)   # M3 tapped from below
-    for cx, cy in BTS_AT[:2]:                                           # vents over the two drivers behind the tower
-        for k in range(-2, 3):
-            cut += box(cx + 8 * k - 1.5, cx + 8 * k + 1.5, cy - 18, cy + 18, zt - 1, HB + 1)
+    vx, vy = LID_VENT                                                   # vents at the back corner, never under the foot of the tower
+    for k in range(-2, 3):
+        cut += box(vx + 8 * k - 1.5, vx + 8 * k + 1.5, vy - 18, vy + 18, zt - 1, HB + 1)
     return s - cut
 
 
@@ -1368,8 +1383,11 @@ def bal_clearance() -> list:
 
 
 # ================================================================ assembly
+MOUNT = 26.0                           # the tower sits this far round on the base at yaw 0 (d7): the tower angle runs -4..56 deg
+
+
 def place_tower(m: Manifold, theta: float) -> Manifold:
-    return m.rotate([0, 0, theta])
+    return m.rotate([0, 0, theta + MOUNT])
 
 
 def arm_items(xy, gim=(0.0, 0.0, 0.0)):
@@ -1380,14 +1398,14 @@ def arm_items(xy, gim=(0.0, 0.0, 0.0)):
     it.append(("proximal_upper", "print3", proximal(1, phi[1])))
     it.append(("distal_lower", "print4", distal_low(B[0], P_, psi[0])))
     it.append(("distal_upper", "print4", distal_up(B[1], P_, psi[1])))
-    link = psi[1] - PSI_REF                    # distal_up turned from its angle at the workspace centre
+    link = psi[0] - PSI_REF                    # distal_low turned from its angle at the workspace centre
     for n, mat, m in gimbal_items(*gim):
         it.append((n, mat, to_plane_g(m.rotate([0, 0, link]), P_)))
     it.append(("elbow_spacer", "print3", elbow_spacer(B[1])))
     for k, b in enumerate(B):
         for z in (LAY_A[0], LAY_A[1] - P.BRG_W):
             it.append((f"bearing_elbow_{k}_{int(z)}", "steel", bearing(b, z)))
-    for z in (LAY_B[0], LAY_B[1] - P.BRG_W):
+    for z in (LAY_C[0], LAY_C[1] - P.BRG_W):
         it.append((f"bearing_handle_{int(z)}", "steel", bearing(P_, z)))
     it.append(("pin_washer_lower", "print3", pin_washer(B[0], LAY_A[0])))
     it.append(("pin_washer_upper", "print3", pin_washer(B[1], LAY_A[0])))
@@ -1473,8 +1491,8 @@ PRINTED = {
     "sector_upper": (lambda: sector(1), 1, None),
     "drum": (lambda: drum(F_LOW, track(0)), 3, [180, 0, 0]),
     "proximal": (lambda: proximal(0, 0.0).translate([-XJ, -ZL, 0]), 2, None),
-    "distal_lower": (lambda: distal_low((0, 0), (L2, 0), 0), 1, [0, 0, 45]),      # diagonal: 271 mm long
-    "distal_upper": (lambda: distal_up((0, 0), (L2, 0), 0), 1, [180, 0, 45]),
+    "distal_lower": (lambda: distal_low((0, 0), (L2, 0), 0), 1, [0, 0, 45]),      # diagonal: 320 mm long, disc on top
+    "distal_upper": (lambda: distal_up((0, 0), (L2, 0), 0), 1, [0, 0, 45]),
     "a_yoke": (a_yoke, 1, [-90, 0, 0]),                                  # plate top face on the bed
     "inner_yoke": (inner_yoke, 1, None),                               # flat side on the bed
     "stylus": (stylus, 1, [0, -90, 0]),                                # standing, front face down
@@ -1563,6 +1581,62 @@ def gimbal_sweep(n=3, angles_a=(-110.0, -55.0, 0.0, 55.0, 110.0), angles_b=(-70.
                 worst={k: dict(mm3=v[0], handle_plane_mm=v[1], A=v[2], B=v[3]) for k, v in worst.items()})
 
 
+HAND = dict(r=45.0, x=(5.0, 75.0))      # a fist round the stylus, for the clearance check
+
+
+def hand_sweep(n=5, angles_a=(-110.0, -55.0, 0.0, 55.0, 110.0), angles_b=(-70.0, 0.0, 70.0)) -> dict:
+    """The gimbal with a fist round the stylus, at n x n handle positions and every gimbal
+    corner: against the tower, the pedestal and the arms, and at both ends of the yaw range
+    against the base and the desk. d7 puts the hand beside the tower and near the base."""
+    gnames = {n for n, _, _ in gimbal_items()}
+    fist = to_g_c(cyl(HAND["r"], -HAND["x"][1], -HAND["x"][0]))
+    shapes = {}
+    for a in angles_a:
+        for b in angles_b:
+            g = fist.rotate([0, b, 0]).rotate([0, 0, a])
+            for nm, _, m in gimbal_items(a, b, 0.0):
+                if not nm.startswith(NOT_SOLID):
+                    g += m
+            shapes[(a, b)] = g
+    fixed = [("chassis_front", chassis_front()), ("tower_cover", tower_cover())]
+    ped = pedestal()
+    base = [(nm, m) for nm, _, m in base_items(0.0) if nm in ("base_tray", "base_lid", "base_skirt", "estop_cup", "e_stop")]
+    base.append(("desk", DESK))
+    worst, hits, poses = {}, 0, 0
+
+    def note(key, v, xy, a, b, th=None):
+        nonlocal hits
+        if v > 0.5:
+            hits += 1
+            if v > worst.get(key, (0,))[0]:
+                worst[key] = (round(v, 1), [round(xy[0]), round(xy[1])], a, b, th)
+
+    def shared(p, q):
+        bp, bq = p.bounding_box(), q.bounding_box()
+        if any(bp[j] > bq[j + 3] or bq[j] > bp[j + 3] for j in range(3)):
+            return 0.0
+        return (p ^ q).volume()
+
+    for xy in workspace_grid(n):
+        items, st = arm_items(xy)
+        link = st[5][0] - PSI_REF
+        others = fixed + [(nm, m) for nm, _, m in items if nm not in gnames and not nm.startswith(NOT_SOLID)]
+        others += [(nm, m) for nm, _, m in bal_items(st[4]) if not nm.startswith(NOT_SOLID)]
+        for (a, b), g0 in shapes.items():
+            poses += 1
+            g = to_plane_g(g0.rotate([0, 0, link]), st[3])
+            for nm, m in others:
+                note(f"hand / {nm}", shared(g, m), xy, a, b)
+            gt = to_tower(g)
+            note("hand / pedestal", shared(gt, ped), xy, a, b)
+            for th in YAW:
+                gw = place_tower(gt, th)
+                for nm, m in base:
+                    note(f"hand / {nm}", shared(gw, m), xy, a, b, th)
+    return dict(poses=poses, hand_radius_mm=HAND["r"], yaw_deg=list(YAW), colliding_pairs=hits,
+                worst={k: dict(mm3=v[0], handle_plane_mm=v[1], A=v[2], B=v[3], yaw_deg=v[4]) for k, v in worst.items()})
+
+
 def must_collide() -> list:
     out = []
 
@@ -1598,13 +1672,13 @@ def must_collide() -> list:
     # gimbal stops: the A yoke web against the blocks on the disc, the inner yoke leg against the plate
     xy = (XJ + WS_C, ZM)
     _, _, Bq, P_, _, psi = pose(xy)
-    du, ay = distal_up(Bq[1], P_, psi[1]), a_yoke()
+    du, ay = distal_low(Bq[0], P_, psi[0]), a_yoke()
     iy = inner_yoke()
     for ax, (lo, hi) in (("A", GIMBAL["A"]), ("B", GIMBAL["B"])):
         for over in (0.0, 3.0, 6.0):
             if ax == "A":
                 v = max((to_plane_g(ay.rotate([0, 0, a]), P_) ^ du).volume() for a in (lo - over, hi + over))
-                what = "A yoke web against the block on the distal_up disc"
+                what = "A yoke web against the block on the distal_low disc"
             else:
                 v = max((iy.rotate([0, b, 0]) ^ ay).volume() for b in (lo - over, hi + over))
                 what = "inner yoke arm against the block under the A yoke plate"
@@ -1753,12 +1827,22 @@ def tipping() -> dict:
     """Centre of pressure on the desk with the user pressing 10 N down at the hand, and with
     10 N pushed outward at the hand, at the worst workspace corner and yaw angle."""
     items, _ = assembly()
+    base_names = {n for n, _, _ in base_items(0.0)}
     M, c = 0.0, np.zeros(3)
+    mt, ct, mb, cb = 0.0, np.zeros(2), 0.0, np.zeros(2)          # turning part and base, mass and xy moment
     for n, _, m in items:
         mm = _mass(n, m)
+        cm = to_trimesh(m).center_mass
         M += mm
-        c += mm * to_trimesh(m).center_mass
+        c += mm * cm
+        if n in base_names:
+            mb, cb = mb + mm, cb + mm * cm[:2]
+        else:
+            mt, ct = mt + mm, ct + mm * cm[:2]
     c /= M
+    cb /= mb
+    a0 = math.radians(-MOUNT)                                    # assembly() is at yaw 0: back to the tower frame
+    ct = np.array([[math.cos(a0), -math.sin(a0)], [math.sin(a0), math.cos(a0)]]) @ (ct / mt)
     W = M / 1000 * G
     foot = np.asarray(to_trimesh(base_outline(0, 1, grow=-PAD_IN)).vertices)[:, :2]      # it stands on the rubber pad
     from scipy.spatial import ConvexHull  # noqa: E402
@@ -1774,15 +1858,18 @@ def tipping() -> dict:
 
     hand_depth = GC_DEPTH
 
-    def worst_case(W, cg0):
+    def worst_case(W, extra=0.0):
+        cg_tower = mt * ct / (M + extra * 1000)                  # the part that turns, in the tower frame
+        cg_base = (mb * cb + extra * 1000 * np.array([0.0, -60.0])) / (M + extra * 1000)
+        W = W + extra * G
         worst = (1e9, None)
         for th in (YAW[0], 0.0, YAW[1]):
-            R = np.array([[math.cos(math.radians(th)), -math.sin(math.radians(th))],
-                          [math.sin(math.radians(th)), math.cos(math.radians(th))]])
+            ta = math.radians(th + MOUNT)
+            R = np.array([[math.cos(ta), -math.sin(ta)], [math.sin(ta), math.cos(ta)]])
             for xy in workspace_grid(5):
                 Hh = R @ np.array([xy[0], Y0 - hand_depth])
                 z = xy[1] + PLATE_T + PAD_T
-                cg = R @ cg0
+                cg = cg_base + R @ cg_tower
                 for case, fd, fh in (("10 N down", F_TARGET, 0.0), ("10 N outward", 0.0, F_TARGET)):
                     u = Hh / np.linalg.norm(Hh)
                     cop = (W * cg + fd * Hh + fh * z / 1000 * 1000 * u) / (W + fd)
@@ -1791,10 +1878,9 @@ def tipping() -> dict:
                         worst = (mg, dict(case=case, handle_plane_mm=[round(v) for v in xy], yaw_deg=th))
         return worst
 
-    worst = worst_case(W, c[:2])
+    worst = worst_case(W)
     ballast = 0.0                       # steel at the middle of the base floor, until it stands
-    while worst_case(W + ballast * G, (W * c[:2] + ballast * G * np.array([0.0, -60.0])) / (W + ballast * G))[0] < 5.0 \
-            and ballast < 30:
+    while worst_case(W, ballast)[0] < 5.0 and ballast < 30:
         ballast += 0.25
     return dict(mass_kg=round(M / 1000, 2), cg_world_mm=[round(float(v)) for v in c],
                 worst_margin_mm=round(float(worst[0]), 1), worst=worst[1],
@@ -1839,19 +1925,19 @@ def stress() -> list:
                     limit_MPa=50.0, factor=round(50.0 / (Mb / wsec), 1), note="bending, solid section"))
     # gimbal (d2): 10 N at the gimbal centre in any direction
     F = F_TARGET
-    lever = -GC_DEPTH - A_FACE                          # distal_up outer face to the gimbal centre
+    lever = GC_DEPTH - A_FACE                           # distal_low disc face to the gimbal centre
     w_bolt = math.pi * 6.47 ** 3 / 32                   # M8 root section
     sb = F * lever / w_bolt
-    out.append(dict(part="handle bolt M8 at the distal_up face", load=f"{F:.0f} N x {lever:.0f} mm", stress_MPa=round(sb, 1),
+    out.append(dict(part="handle bolt M8 at the distal_low disc", load=f"{F:.0f} N x {lever:.0f} mm", stress_MPa=round(sb, 1),
                     limit_MPa=640.0, factor=round(640.0 / sb, 1), note="steel 8.8, bending at the thread root"))
     zc_hub = GA_H0 + HUB_L / 2
-    arm = -GC_DEPTH - zc_hub
+    arm = GC_DEPTH - zc_hub
     pitch = HUB_L - P.BRG_W                             # bearing centre to centre
     fb = F * (arm / pitch + 0.5)
     pb = fb / (P.BRG_OD * P.BRG_W)
     out.append(dict(part="A hub: 608 pockets in PLA", load=f"{fb:.0f} N on one bearing", stress_MPa=round(pb, 2),
                     limit_MPa=20.0, factor=round(20.0 / pb, 1), note="couple of the two bearings, projected area"))
-    zA0 = -GA_H0 - HUB_L - GC_DEPTH
+    zA0 = GC_DEPTH - GA_H0 - HUB_L                      # plate length from the web to the B axis
     wp = (2 * PLATE_HW) * (PLATE_Y[1] - PLATE_Y[0]) ** 2 / 6
     sp = F * zA0 / wp
     out.append(dict(part="A yoke plate at the web", load=f"{F:.0f} N x {zA0:.0f} mm", stress_MPa=round(sp, 2),
@@ -1912,8 +1998,11 @@ def export_scenes(out: Path):
     scene("gimbal_open", [it for it in items_g if not it[0].startswith(("enc_cap", "tower_cover", "chassis_rear"))])
     man["gimbal_world_mm"] = [float(v) for v in place_tower(to_tower(cyl(1, 0, 1).translate([XJ + WS_C, ZM, GC_DEPTH])), 15.0)
                               .bounding_box()[:3]]
-    man["handle_world_mm"] = [float(XJ + WS_C), float(Y0 - GC_DEPTH), float(ZM)]
-    man["tower_world_mm"] = [0.0, float(Y0 - DEPTH / 2), float((HB + CH_Y[1]) / 2)]
+    man["handle_world_mm"] = [float(v) for v in place_tower(to_tower(cyl(1, 0, 1).translate([XJ + WS_C, ZM, GC_DEPTH])), 0.0)
+                              .bounding_box()[:3]]
+    man["tower_world_mm"] = [float(v) for v in place_tower(cyl(1, 0, 1).translate([0.0, Y0 - DEPTH / 2, (HB + CH_Y[1]) / 2]), 0.0)
+                             .bounding_box()[:3]]
+    man["mount_deg"] = MOUNT
     (out / "manifest.json").write_text(json.dumps(man, indent=1))
 
 
@@ -1925,11 +2014,12 @@ def main():
                              yaw_deg=list(YAW), base_joint_height_mm=[ZL, ZU],
                              joint_range_deg=[[round(a, 1) for a in r] for r in PHI],
                              gimbal_deg=dict(A=list(GIMBAL["A"]), B=list(GIMBAL["B"]), C="free"),
-                             distal_upper_turn_over_workspace_deg=[round(v, 1) for v in PSI_SPAN],
+                             distal_lower_turn_over_workspace_deg=[round(v, 1) for v in PSI_SPAN],
                              stylus_tilt_from_level_everywhere_deg=round(min(GIMBAL["A"][1] - PSI_SPAN[1],
                                                                              -GIMBAL["A"][0] + PSI_SPAN[0]), 1),
-                             gimbal_centre_depth_mm=round(GC_DEPTH, 1),
-                             bolts_mm=dict(handle_A=round(tip(GA_H0) + LAY_B[1] + 0.8, 1), B=BOLTS["B"], C=BOLTS["C"])))
+                             gimbal_centre_depth_mm=round(GC_DEPTH, 1), gimbal_centre_tower_y_mm=round(Y0 - GC_DEPTH, 1),
+                             tower_mount_deg=MOUNT,
+                             bolts_mm=dict(handle_A=round(tip(GA_H0) - A_HEAD, 1), B=BOLTS["B"], C=BOLTS["C"])))
     res["print"] = export()
     ballast_plate_svg(RELEASE / "ballast_plate.svg")
     to_trimesh(ballast_plate()).export(RELEASE / "ballast_plate_steel.stl")
@@ -1939,6 +2029,8 @@ def main():
     print("sweep", round(time.time() - t, 1), res["sweep"]["colliding_pairs"])
     res["gimbal_sweep"] = gimbal_sweep()
     print("gimbal sweep", round(time.time() - t, 1), res["gimbal_sweep"]["colliding_pairs"])
+    res["hand_sweep"] = hand_sweep()
+    print("hand sweep", round(time.time() - t, 1), res["hand_sweep"]["colliding_pairs"])
     res["must_collide"] = must_collide()
     res["balance_clearance"] = bal_clearance()
     res["force"] = force_map()
@@ -1949,6 +2041,8 @@ def main():
     print(json.dumps({k: res[k] for k in ("interference_centre_pose", "must_collide", "balance_clearance", "force", "tipping", "stress")},
                      indent=1, default=float))
     print("sweep", json.dumps(res["sweep"], indent=1))
+    print("gimbal sweep", json.dumps(res["gimbal_sweep"], indent=1))
+    print("hand sweep", json.dumps(res["hand_sweep"], indent=1))
     for n, r in res["print"].items():
         print(f"{n:16s} {r['size_mm']} {r['volume_cm3']:6.1f} cm3 wt={r['watertight']} b={r['bodies']} "
               f"flat={r['overhang_flat_mm2']} slope={r['overhang_sloped_mm2']} bed={r['bed_contact_mm2']} brim={r['brim']}")

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ทดลองจับ gimbal d6</title>
-<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d6 ที่มีแขน five-bar เสาหมุนบนฐานถ่วงแผ่นเหล็ก เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
+<title>ทดลองจับ gimbal d7</title>
+<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d7 ที่มีแขน five-bar เสาหมุนบนฐานถ่วงแผ่นเหล็ก เสาหมุน และข้อต่อหมุน 3 แกนที่มือจับ ผู้ใช้ลากแท่งจับสีเหลืองด้วยนิ้วหรือเมาส์เพื่อเอียง เลื่อน และบิด แล้วดูมุม encoder และตัวหยุดของแต่ละแกน คล้ายเครื่อง haptic แบบปากกาหรือ 3D mouse">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,7 +49,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 </head>
 <body>
 <header>
-<h1>ลองจับแท่งเหลืองของ d6</h1>
+<h1>ลองจับแท่งเหลืองของ d7</h1>
 <p>นิ้วเดียวบนแท่งเหลือง: เอียงแท่ง สองนิ้วบนแท่ง: เลื่อนทั้งมือจับและบิดแท่ง ลากที่ว่าง: หมุนมุมกล้อง</p>
 </header>
 <main>
@@ -61,7 +61,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <div class="row" style="--c:#0072b2"><span><i class="sw"></i>A ก้มเงย</span><div class="bar" id="barA"><i></i></div><b id="vA">0°</b></div>
 <div class="row" style="--c:#009e73"><span><i class="sw"></i>B ซ้ายขวา</span><div class="bar" id="barB"><i></i></div><b id="vB">0°</b></div>
 <div class="row" style="--c:#f2b632"><span><i class="sw"></i>C บิด</span><div class="bar free" id="barC"><i></i></div><b id="vC">0°</b></div>
-<p class="note">ขีดแดงที่ปลายแถบคือตัวหยุด A ±110° B ±70° C หมุนได้รอบ</p>
+<p class="note">ขีดแดงที่ปลายแถบคือตัวหยุด A ±110° B ±70° C หมุนได้รอบ มุม A วัดเทียบกับแขนท่อนนอกตัวล่าง</p>
 <h3>ที่เสา มีมอเตอร์ ให้แรงป้อนกลับ</h3>
 <div class="row" style="--c:#56b4e9"><span><i class="sw"></i>M1 ข้อล่าง</span><span class="kind">แขนท่อนในตัวล่าง</span><b id="vM1">0°</b></div>
 <div class="row" style="--c:#7f3c8d"><span><i class="sw"></i>M2 ข้อบน</span><span class="kind">แขนท่อนในตัวบน</span><b id="vM2">0°</b></div>
@@ -73,8 +73,9 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <dl>
 <dt>ความสูงจุดศูนย์ gimbal จากโต๊ะ</dt><dd id="dH"></dd>
 <dt>ระยะออกจากแนวข้อต่อ</dt><dd id="dR"></dd>
+<dt>มือจับห่างจากแกนหมุนเสา</dt><dd id="dS"></dd>
 <dt>มุมเสา</dt><dd id="dT"></dd>
-<dt>ท่อนนอกตัวบนหมุนจากท่ากลาง</dt><dd id="dL"></dd>
+<dt>ท่อนนอกตัวล่างหมุนจากท่ากลาง</dt><dd id="dL"></dd>
 <dt>แท่งเงยจากแนวนอน</dt><dd id="dP"></dd>
 <dt>แท่งหันจากแนวตรง</dt><dd id="dY"></dd>
 </dl>
@@ -89,9 +90,11 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <input id="roll" type="range" min="-180" max="180" step="1" value="0">
 <div class="btns">
 <button id="pMid">ท่ากลาง</button>
-<button id="pSide">เสาหมุนสุด 40°</button>
+<button id="pSide">เสาหมุนสุด 30°</button>
 <button id="pLow">มุมล่างใกล้เสา</button>
+<button id="pBase">ใกล้ฐานที่สุด</button>
 <button id="axc" aria-pressed="true">สีแกน</button>
+<button id="hand" aria-pressed="false">แสดงมือ</button>
 </div>
 </section>
 <section class="ans">
@@ -101,10 +104,19 @@ input[type=range]{width:100%;accent-color:var(--yel);height:32px}
 <p>ไม่มีท่าที่แกนซ้อนกันในช่วงนี้ ท่านั้นเกิดเมื่อ B ถึง 90°</p>
 </section>
 <section class="ans">
-<h2>เปลือกและฐานของ d6</h2>
-<p>d6 เปลี่ยนเฉพาะรูปทรงภายนอก กลไกเหมือน d5 เสามีมุมบนโค้งรัศมี 28 มม. และลบมุมด้านหลัง 10 มม. ตั้งบนคอที่สอบจากตัวเสาลงมาเป็นฐานกลม ปุ่มหยุดฉุกเฉินจมอยู่ในเบ้า เหลือแค่หัวปุ่มโผล่</p>
-<p>แผ่นเหล็กถ่วง 3.3 กก. ยังอยู่ใต้ฐาน แต่มีวงแหวนพิมพ์คลุมขอบไว้ จึงมองไม่เห็นจากด้านข้าง เครื่องตั้งบนแผ่นยางหนา 2 มม. ความสูงในหน้านี้วัดจากโต๊ะ</p>
-<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d6 แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (225 ท่า ไม่ชน)</p>
+<h2>d7 กลับ gimbal เข้าหาแกนหมุนเสา</h2>
+<p>d7 ย้าย gimbal จากด้านนอกของแขนไปไว้ด้านหลังระนาบแขน ข้างตัวเสา จุดศูนย์ของมือจับจึงอยู่ห่างจากระนาบที่ผ่านแกนหมุนเสาแค่ 11 มม. จากเดิม 278 มม. การหมุนเสาจึงกลายเป็นการขยับมือจับไปด้านข้างล้วนๆ</p>
+<dl>
+<dt>แขนท่อนใน / ท่อนนอก</dt><dd>200 / 280 มม.</dd>
+<dt>พื้นที่ทำงาน</dt><dd>250 × 250 มม.</dd>
+<dt>ขอบใกล้เสา</dt><dd>190 มม. จากแกนหมุน</dd>
+<dt>มุมเสา</dt><dd>±30°</dd>
+<dt>เสาตั้งเฉียงบนฐาน</dt><dd>26°</dd>
+<dt>ระยะเผื่อการล้ม</dt><dd>23.3 มม.</dd>
+<dt>แรงบิดแกนหมุนเสาที่ 10 N</dt><dd>4.40 N·m</dd>
+</dl>
+<p>gimbal ต้องมีที่ว่างข้างเสา พื้นที่ทำงานจึงเริ่มที่ 190 มม. (เดิม 128) และแขนยาวขึ้นเพื่อคงขนาด 250 มม. ไว้ เสาตั้งเฉียง 26° บนฐาน และหมุนได้ ±30° เพราะในช่วงนี้แขนท่อนล่างไม่ชนกล่องฐาน และมือไม่เข้ามาอยู่เหนือฐาน กดปุ่มแสดงมือเพื่อดูกำปั้นรัศมี 45 มม. ที่ใช้ตรวจระยะ</p>
+<p class="note">ตัวเลขทั้งหมดมาจาก cad/desk/desk.py รุ่น d7 แบบจำลองนี้ตรวจเฉพาะตัวหยุดของ gimbal ส่วนการชนของชิ้นอื่นตรวจใน desk.py แล้ว (225 ท่า ไม่ชน)</p>
 </section>
 </aside>
 </main>
@@ -116,12 +128,12 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
 {
 const D = Math.PI / 180;
-// geometry from cad/desk/desk.py (d6), millimetres; PT = steel plate and rubber pad under the base
-const L1 = 180, L2 = 240, XJ = 13, ZL = 217, ZU = 307, GC = -188.2;
-const WS = {x0: 128, x1: 378, y0: 137, y1: 387}, YAW = 40;
+// geometry from cad/desk/desk.py (d7), millimetres; PT = steel plate and rubber pad under the base
+const L1 = 200, L2 = 280, XJ = 13, ZL = 217, ZU = 307, GC = 101.2;
+const WS = {x0: 190, x1: 440, y0: 137, y1: 387}, YAW = 30, MOUNT = 26;   // the tower sits MOUNT round on the base
 const AR = 110, BR = 70, A_HIT = 113, B_HIT = 74;
 const PT = 12;
-const RG = 90 - GC;                           // gimbal centre to the tower plane, sideways (278.2)
+const RG = 90 - GC;                           // gimbal centre from the plane through the yaw axis, sideways (-11.2: just behind it)
 
 function elbow(J, P, up) {
   const dx = P[0] - J[0], dy = P[1] - J[1], d = Math.hypot(dx, dy);
@@ -130,12 +142,12 @@ function elbow(J, P, up) {
   const c1 = [mx - h * dy / d, my + h * dx / d], c2 = [mx + h * dy / d, my - h * dx / d];
   return (c1[1] > c2[1]) === up ? c1 : c2;
 }
-const psiUp = (px, py) => { const B = elbow([XJ, ZU], [px, py], true); return Math.atan2(py - B[1], px - B[0]) / D; };
-const PSI_REF = psiUp(253, 262);
+const psiLow = (px, py) => { const B = elbow([XJ, ZL], [px, py], false); return Math.atan2(py - B[1], px - B[0]) / D; };
+const PSI_REF = psiLow(315, 262);   // A is read against the lower distal link
 const wrap = a => ((a + 540) % 360) - 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-const st = {px: 253, py: 262, th: 0, A: 0, B: 0, C: 0};
+const st = {px: 315, py: 262, th: 0, A: 0, B: 0, C: 0};
 
 // ---------------------------------------------------------------- scene
 const view = document.getElementById('view'), canvas = document.getElementById('c');
@@ -144,7 +156,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 5, 6000);
-camera.position.set(760, 470, -640);
+camera.position.set(1150, 600, 420);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(500, 900, -300); sun.castShadow = true;
@@ -233,20 +245,20 @@ function bar(z0, z1, r0, r1, m) {
 }
 const proxL = bar(-26, -10, 15, 17, ax.M1), proxU = bar(-26, -10, 15, 17, ax.M2);
 const distL = bar(-43, -27, 14, 17, mat.arm), distU = bar(-60, -44, 14, 17, mat.arm);
-const pins = [0, 1, 2].map(() => cyl(4, -66, -8, 'z', mat.steel, tower));
+const pins = [0, 1, 2].map(k => cyl(4, -66, k < 2 ? -8 : 4, 'z', mat.steel, tower));   // the handle bolt runs on inward as the A axis
 
 // gimbal: G frame at the centre C, turned by the link angle; A, B, C nested
 const groot = new THREE.Group(); tower.add(groot);
 const zg = pz => pz - GC;                                           // plane depth -> G z
-cyl(26, zg(-64), zg(-44), 'z', mat.arm, groot);                     // distal_up disc
-const stopBlk = box(19, 25.5, -3, 3, zg(-70), zg(-64), mat.yoke, groot);
+cyl(26, zg(-27), zg(-23), 'z', mat.arm, groot);                     // disc on the back of distal_low
+const stopBlk = box(19, 25.5, -3, 3, zg(-23), zg(-17), mat.yoke, groot);
 const stopPivot = new THREE.Group(); groot.add(stopPivot); stopPivot.add(stopBlk); stopPivot.rotation.z = 266 * D;
 const aG = new THREE.Group(); groot.add(aG);
-cyl(16, 107.2, 123.2, 'z', ax.A, aG);
-const web = box(-16, 16, 0, 64.5, 107.2, 123.2, ax.A, aG);
-const plate = box(-18, 18, 48.5, 64.5, -22, 123.2, ax.A, aG, 1);
+cyl(16, -123.2, -107.2, 'z', ax.A, aG);
+const web = box(-16, 16, 0, 64.5, -123.2, -107.2, ax.A, aG);
+const plate = box(-18, 18, 48.5, 64.5, -123.2, 22, ax.A, aG, 1);
 const plateEnd = cyl(18, 48.5, 64.5, 'y', ax.A, aG);
-cyl(15, 88, 107.2, 'z', mat.cap, aG); cyl(15, 64.5, 83.7, 'y', mat.cap, aG);
+cyl(15, -107.2, -88, 'z', mat.cap, aG); cyl(15, 64.5, 83.7, 'y', mat.cap, aG);
 const bStops = [42, -42].map(a => { const g = new THREE.Group(); g.rotation.y = a * D; aG.add(g); return box(19, 26, 38, 49, -3, 3, ax.A, g); });
 const bG = new THREE.Group(); aG.add(bG);
 cyl(16, 23, 47.5, 'y', ax.B, bG);
@@ -255,7 +267,9 @@ box(-48, -32, 0, 46, -16, 16, ax.B, bG, 2);
 cyl(16, -48, -32, 'x', ax.B, bG); cyl(15, -67.2, -48, 'x', mat.cap, bG);
 const cG = new THREE.Group(); bG.add(cG);
 const sty = [cyl(14, -31, 80, 'x', ax.C, cG), cyl(14, 80, 83, 'x', ax.C, cG), box(-15, 60, 12.6, 14.4, -2.2, 2.2, mat.dark, cG)];
-axisMark('A', aG, 'z', -34, 140); axisMark('B', bG, 'y', -40, 100); axisMark('C', cG, 'x', -84, 100);
+const fist = cyl(45, 5, 75, 'x', new THREE.MeshStandardMaterial({color: 0xd9a066, transparent: true, opacity: 0.35, roughness: 0.8}), cG);
+fist.castShadow = false; fist.visible = false;                    // the fist used for the clearance check (hand_sweep in desk.py)
+axisMark('A', aG, 'z', -140, 34); axisMark('B', bG, 'y', -40, 100); axisMark('C', cG, 'x', -84, 100);
 axisMark('M1', tower, 'z', -78, 4, [XJ, ZL, 0]); axisMark('M2', tower, 'z', -78, 4, [XJ, ZU, 0]);
 axisMark('M3', yawG, 'y', 392, 440);
 marks.push(cyl(22, 391.9, 393.4, 'y', ax.M3, yawG));          // cap on the tower top where the yaw axis comes out
@@ -274,9 +288,9 @@ function update() {
   const P = [st.px, st.py], BL = elbow([XJ, ZL], P, false), BU = elbow([XJ, ZU], P, true);
   proxL([XJ, ZL], BL); proxU([XJ, ZU], BU); distL(BL, P); distU(BU, P);
   [BL, BU, P].forEach((q, k) => { pins[k].position.x = q[0]; pins[k].position.y = q[1]; });
-  link = Math.atan2(P[1] - BU[1], P[0] - BU[0]) / D - PSI_REF;
+  link = Math.atan2(P[1] - BL[1], P[0] - BL[0]) / D - PSI_REF;
   phi = [Math.atan2(BL[1] - ZL, BL[0] - XJ) / D, Math.atan2(BU[1] - ZU, BU[0] - XJ) / D];
-  yawG.rotation.y = st.th * D;
+  yawG.rotation.y = (MOUNT + st.th) * D;
   groot.position.set(st.px, st.py, GC); groot.rotation.z = link * D;
   aG.rotation.z = st.A * D; bG.rotation.y = st.B * D; cG.rotation.x = st.C * D;
   const now = performance.now();
@@ -296,11 +310,12 @@ function readout() {
   const d = stylusDirWorld();
   $('dH').textContent = (st.py + PT).toFixed(0) + ' มม.';
   $('dR').textContent = (st.px - XJ).toFixed(0) + ' มม.';
+  $('dS').textContent = Math.hypot(st.px, RG).toFixed(0) + ' มม.';
   $('dT').textContent = st.th.toFixed(0) + '°';
   $('vM1').textContent = phi[0].toFixed(0) + '°'; $('vM2').textContent = phi[1].toFixed(0) + '°'; $('vM3').textContent = st.th.toFixed(0) + '°';
   $('dL').textContent = link.toFixed(0) + '°';
   $('dP').textContent = (Math.asin(clamp(d.y, -1, 1)) / D).toFixed(0) + '°';
-  $('dY').textContent = (Math.atan2(-d.z, d.x) / D).toFixed(0) + '°';
+  $('dY').textContent = wrap(Math.atan2(-d.z, d.x) / D - MOUNT).toFixed(0) + '°';   // from the reach direction at yaw 0
   $('roll').value = Math.round(st.C);
 }
 const toast = $('toast'); let toastT = 0;
@@ -308,7 +323,7 @@ function warn(msg) { toast.textContent = msg; toast.classList.add('on'); clearTi
 
 // stylus direction wanted in the world -> encoder angles, held by the stops
 function aimWorld(d) {
-  const dp = d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -st.th * D);
+  const dp = d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -(MOUNT + st.th) * D);
   let B = Math.asin(clamp(-dp.z, -1, 1)) / D;
   let A = wrap(Math.atan2(dp.y, dp.x) / D - link);
   if (Math.abs(A) > AR) { A = clamp(A, -AR, AR); flashA = performance.now() + 400; warn(`A ชนตัวหยุด (${A > 0 ? '+' : '-'}${A_HIT}°)`); }
@@ -319,16 +334,16 @@ function aimWorld(d) {
 function moveTo(t) {
   const r = Math.hypot(t.x, t.z);
   const px = Math.sqrt(Math.max(0, r * r - RG * RG));
-  const th = (Math.atan2(-t.z, t.x) - Math.atan2(RG, px)) / D;
+  const th = wrap((Math.atan2(-t.z, t.x) - Math.atan2(RG, px)) / D - MOUNT);
   const want = {px, py: t.y, th};
   st.px = clamp(px, WS.x0, WS.x1); st.py = clamp(t.y, WS.y0, WS.y1); st.th = clamp(th, -YAW, YAW);
   if (st.px !== want.px || st.py !== want.py) warn('มือจับสุดพื้นที่ใช้งาน');
-  else if (st.th !== want.th) warn('เสาหมุนสุด 40°');
+  else if (st.th !== want.th) warn(`เสาหมุนสุด ${YAW}°`);
 }
 
 // ---------------------------------------------------------------- input
 const controls = new OrbitControls(camera, canvas);
-controls.target.set(230, 250, -150); controls.enableDamping = true; controls.minDistance = 250; controls.maxDistance = 2500;
+controls.target.set(170, 240, -70); controls.enableDamping = true; controls.minDistance = 250; controls.maxDistance = 2500;
 controls.maxPolarAngle = 88 * D;
 const ray = new THREE.Raycaster(), ptrs = new Map();
 let mode = 'tilt', grab = null;
@@ -393,12 +408,15 @@ for (const [id, m] of [['mTilt', 'tilt'], ['mMove', 'move']]) $(id).onclick = ()
 };
 $('roll').oninput = e => { st.C = +e.target.value; update(); save(); };
 function preset(px, py, th) {
-  scene.updateMatrixWorld(); const d = new THREE.Vector3(1, 0, 0);       // stylus aimed straight at the user
+  scene.updateMatrixWorld();
+  const d = new THREE.Vector3(Math.cos(MOUNT * D), 0, -Math.sin(MOUNT * D));       // stylus aimed at the user, along the reach at yaw 0
   Object.assign(st, {px, py, th, C: 0}); update(); aimWorld(d); update(); save();
 }
-$('pMid').onclick = () => preset(253, 262, 0);
-$('pSide').onclick = () => preset(253, 262, 40);
-$('pLow').onclick = () => preset(128, 137, 0);
+$('pMid').onclick = () => preset(315, 262, 0);
+$('pSide').onclick = () => preset(315, 262, YAW);
+$('pLow').onclick = () => preset(190, 137, 0);
+$('pBase').onclick = () => preset(190, 137, -YAW);
+$('hand').onclick = e => { fist.visible = !fist.visible; e.currentTarget.setAttribute('aria-pressed', fist.visible); };
 
 // ---------------------------------------------------------------- loop
 function size() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
