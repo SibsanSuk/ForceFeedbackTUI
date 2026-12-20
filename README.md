@@ -48,6 +48,7 @@
 | ลองขยับเครื่อง d14 และดูขั้นการประกอบในเบราว์เซอร์ | [docs/sim/desk_d14.html](docs/sim/desk_d14.html) ดาวน์โหลดโฟลเดอร์ `docs/sim` แล้วเปิดไฟล์ในเครื่อง (GitHub แสดงหน้า HTML ไม่ได้) |
 | ดูภาพ รายการของที่ต้องซื้อ และขั้นประกอบของ d14 | [cad/desk/README.md](cad/desk/README.md) |
 | วางแผนทดลองทีละโมดูลตั้งแต่ 1 ถึง 3 แกน | [ข้อเสนอ d15](cad/desk/D15_DESIGN_PROPOSAL.md) และ [งานวิจัยกับต้นแบบที่เกี่ยวข้อง](cad/desk/RELATED_WORK.md) |
+| เลือกบอร์ดกลางสำหรับแรง สั่น ไฟ RGB และเสียง | [ข้อเสนอ ESP32-S3-DevKitC-1-N16R8 และผังขา](cad/desk/HCI_CONTROLLER.md) |
 | เอาไฟล์ STL ไปพิมพ์ | [cad/desk/versions/d14](cad/desk/versions/d14/README.md) (สาย d) และ [cad/versions/r6](cad/versions/r6/README.md) (สาย r) |
 | รู้ว่าแต่ละรุ่นเปลี่ยนอะไรและเพราะอะไร | [cad/DESIGN_LOG.md](cad/DESIGN_LOG.md) |
 | ดูการคำนวณระบบ: ขนาดแขน แรงบิด เทียบมอเตอร์ งบประมาณ | [DESIGN.md](DESIGN.md) |
