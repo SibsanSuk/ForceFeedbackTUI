@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ลองขยับและประกอบ d14</title>
+<meta name="claude:search" content="แบบจำลอง 3 มิติของเครื่อง haptic ตั้งโต๊ะรุ่น d14 ที่ใช้รูปทรงจริงทุกชิ้นจากไฟล์ CAD ลากจุดในแผนผังพื้นที่ทำงานเพื่อขยับแขน five-bar หมุนเสา และเอียงหรือบิดแท่งจับ ดูมุมของทั้งหกแกนเทียบกับตัวหยุด มีขั้นการประกอบที่เล่นภาพเคลื่อนไหวของบอร์ด encoder ที่กดล็อก ฝาครอบที่เลื่อนล็อก ฝา encoder ที่ใช้ขอเกี่ยว และก้อนหยุดที่พิมพ์แทนสกรู">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e4e7ea,#16191c);--panel:light-dark(#ffffff,#202428);--ink:light-dark(#15181b,#e9ecef);--mute:light-dark(#5b636b,#9aa3ab);--line:light-dark(#d3d8dc,#30363c);--yel:#f2b632;--red:#e8251a;--well:light-dark(#e8ebee,#2b3036)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+header{padding:14px 18px 6px;max-width:1280px;margin:auto}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.1;margin:0 0 4px;font-weight:600}
+header p{margin:0;color:var(--mute);font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;max-width:1280px;margin:auto;padding:10px 18px 18px}
+#view{border-radius:14px;overflow:hidden;background:var(--panel);align-self:start}
+#stage{position:relative;height:min(66vh,660px);background:light-dark(#d9dde1,#1d2125)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hint{position:absolute;left:12px;top:10px;right:12px;font-size:14px;color:var(--mute);pointer-events:none}
+#cap{padding:12px 16px 14px;font-size:15px;min-height:7.5em}
+#cap h2{margin:0 0 4px;font-size:17px}
+#cap p{margin:0}
+#cap .btns{margin-top:8px}
+aside{display:flex;flex-direction:column;gap:12px}
+section{background:var(--panel);border-radius:14px;padding:14px}
+h2{font-size:17px;margin:0 0 8px;font-weight:600}
+h3{font-size:14px;margin:12px 0 2px;font-weight:600;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+#pad{width:100%;height:auto;display:block;touch-action:none;cursor:crosshair;border-radius:10px;background:var(--well)}
+.row{display:grid;grid-template-columns:6.6em minmax(0,1fr) 4.4em;align-items:center;gap:8px;font-size:15px;margin:4px 0}
+.row b{text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
+.sw{display:inline-block;width:.8em;height:.8em;border-radius:50%;background:var(--c);margin-inline-end:.4em;vertical-align:-.05em;box-shadow:0 0 0 1px var(--line)}
+.bar{position:relative;height:14px;border-radius:7px;background:var(--well)}
+.bar .in{position:absolute;top:0;bottom:0;background:light-dark(#cfd5da,#3a4148);border-radius:7px}
+.bar .st{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--red);transform:translateX(-50%)}
+.bar .mk{position:absolute;top:-4px;width:6px;height:22px;border-radius:3px;background:var(--c);box-shadow:0 0 0 1.5px var(--panel);transform:translateX(-50%)}
+input[type=range]{width:100%;accent-color:var(--yel);height:30px;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,#pad:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+#steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#steps button{text-align:start;line-height:1.3}
+#steps button:first-child{grid-column:1/-1}
+.band{background:var(--panel);margin-top:6px}
+.band>div{max-width:1280px;margin:auto;padding:22px 18px 28px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 28px;margin:6px 0 16px}
+.fig b{display:block;font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums}
+.fig b em{font-style:normal;color:var(--red)}
+.fig span{font-size:15px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600}
+td:nth-child(2),td:nth-child(3){white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#stage{height:58vh}}
+@media(max-width:600px){table{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>ลองขยับและประกอบ d14</h1>
+<p>รูปทรงทุกชิ้นมาจาก desk.py รุ่น d14 ลากจุดเหลืองในแผนผังเพื่อเลื่อนมือจับ ลากในภาพ 3 มิติเพื่อหมุนมุมมอง เลือกขั้นการประกอบเพื่อดูว่าชิ้นไหนกดล็อก เลื่อนล็อก หรือชนก้อนหยุด</p>
+</header>
+<main>
+<div id="view">
+<div id="stage"><canvas id="c" aria-label="แบบจำลอง 3 มิติของเครื่อง d14"></canvas>
+<div id="hint">กำลังโหลดแบบจำลอง</div></div>
+<div id="cap" aria-live="polite"><h2 id="capT">ภาพรวม</h2><p id="capP">เลือกขั้นการประกอบทางขวา หรือขยับมือจับด้วยแผนผังและแถบเลื่อน</p><div class="btns" id="capB"></div></div>
+</div>
+<aside>
+<section>
+<h2>ขั้นการประกอบที่ d14 เปลี่ยน</h2>
+<div id="steps"></div>
+<div class="btns" style="margin-top:10px">
+<button id="xray" aria-pressed="false">เปลือกโปร่ง</button>
+<button id="replay">เล่นอีกครั้ง</button>
+</div>
+</section>
+<section>
+<h2>ขยับมือจับ</h2>
+<svg id="pad" viewBox="0 0 320 300" tabindex="0" role="slider" aria-label="ตำแหน่งมือจับในระนาบแขน ใช้ลูกศรเพื่อเลื่อน"></svg>
+<p class="note">แผนผังของระนาบแขน มองจากด้านข้าง เสาอยู่ทางซ้าย พื้นที่สีเทาคือที่มือจับไปได้ เส้นฟ้าและม่วงคือแขนสองชุด</p>
+<h3>เสาและแท่งจับ</h3>
+<label class="row" style="--c:#cc79a7" for="sTh"><span><i class="sw"></i>M3 เสา</span><input id="sTh" type="range" min="-40" max="40" step="0.5" value="0"><b id="oTh">0°</b></label>
+<label class="row" style="--c:#0072b2" for="sA"><span><i class="sw"></i>A ก้มเงย</span><input id="sA" type="range" min="-110" max="110" step="1" value="0"><b id="oA">0°</b></label>
+<label class="row" style="--c:#009e73" for="sB"><span><i class="sw"></i>B ซ้ายขวา</span><input id="sB" type="range" min="-70" max="70" step="1" value="0"><b id="oB">0°</b></label>
+<label class="row" style="--c:#f2b632" for="sC"><span><i class="sw"></i>C บิด</span><input id="sC" type="range" min="-180" max="180" step="1" value="0"><b id="oC">0°</b></label>
+<div class="btns" style="margin-top:8px">
+<button id="pMid">ท่ากลาง</button>
+<button id="vUser">มองจากผู้ใช้</button>
+<button id="vSide">มองจากข้าง</button>
+<button id="vBack">มองจากหลัง</button>
+</div>
+</section>
+<section>
+<h2>มุมของทั้งหกแกนเทียบกับตัวหยุด</h2>
+<div id="bars"></div>
+<p class="note">แถบเทาคือช่วงใช้งาน ขีดแดงคือมุมที่ชิ้นชนก้อนหยุดในโมเดล C หมุนได้รอบ ไม่มีตัวหยุด</p>
+</section>
+</aside>
+</main>
+<div class="band"><div>
+<h2>d14 เทียบกับ d13</h2>
+<div class="figs">
+<div class="fig"><b>95 <em>→ 71</em></b><span>สกรูที่ต้องขันทั้งเครื่อง</span></div>
+<div class="fig"><b>18 <em>→ 0</em></b><span>สกรู M2 ซึ่งเล็กและหายง่าย</span></div>
+<div class="fig"><b>55 / 55</b><span>การตรวจสิ่งที่ต้องชนผ่านทุกรายการ</span></div>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>จุด</th><th>d13</th><th>d14</th><th>ใช้อะไรแทน</th></tr></thead>
+<tbody id="tbl"></tbody>
+</table></div>
+<p class="note">ตัวเลขทั้งหมดเป็นผลจากโมเดล ยังไม่ได้ slice และยังไม่ได้พิมพ์ วงกลมในหน้านี้ลดเหลือ 48 เหลี่ยมเพื่อให้โหลดเร็ว ภาพเคลื่อนไหวแสดงลำดับการประกอบ ไม่ได้ตรวจการชนระหว่างทาง สายบนเส้นรอบ sector วาดเต็มเส้นโดยไม่เว้นช่วงที่พันดรัม ที่มา: cad/desk/web_export.py</p>
+</div></div>
+<script src="desk_d14_model.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const DK = window.DESK, K = DK.k, ST = DK.stops, DG = Math.PI / 180, $ = id => document.getElementById(id);
+const hint = $('hint');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------------------------------------------------------------- table of changes
+const ROWS = [
+  ['บอร์ด MT6701 ที่มอเตอร์สามตัว', 'M2 6 ตัว', '0', 'รังกดล็อกบนแผ่นหน้าและใต้ฝาฐาน'],
+  ['บอร์ด MT6701 ในฝา enc_cap สามตัว', 'M2 6 ตัว', '0', 'รังกดล็อกในฝา'],
+  ['ฝา enc_cap กับดุม', 'M2 6 ตัว', 'M3 3 ตัว', 'ขอเกี่ยวด้านหนึ่ง สกรูตัวเดียวอีกด้าน'],
+  ['ตัวหยุดของสามแกน', 'M4 3 ตัว น็อต 3', '0', 'ก้อนพิมพ์บนแผ่นหน้า แผ่นหลัง และใต้ฝาฐาน'],
+  ['ประกบกล่องสองซีก', 'M3 6 ตัว', 'M3 4 ตัว', 'ลิ้นรอบผนังกับหมุดนำสี่ตัว'],
+  ['ฝาครอบเสา', 'M3 2 ตัว', '0', 'เลื่อนเข้าใต้ติ่งยื่นสี่ตัว มีสันล็อกสองข้าง'],
+  ['รางสปริงกับหูรอก', 'M3 8 ตัว', 'M3 4 ตัว', 'รางรวมเป็น bal_frame หูสวมบนเดือยพิมพ์'],
+  ['ปลอกล็อกเพลาเสา', 'ซื้อ', 'พิมพ์', 'yaw_collar สกรูตั้ง M3 สองตัวในน็อตฝัง'],
+  ['ร่อง D ของเพลาทั้งสาม', 'ลึก 0.5 มม.', 'ลึก 1 มม.', 'ดุมที่อ่อนสุดเผื่อจาก 1.4 เป็น 2.6 เท่า'],
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+$('tbl').innerHTML = ROWS.map(r => '<tr>' + r.map(c => `<td>${esc(c)}</td>`).join('') + '</tr>').join('');
+
+// ---------------------------------------------------------------- kinematics (same sums as web_export.py)
+const J = K.JOINTS, L1 = K.L1, L2 = K.L2;
+function elbow(Jp, P, up) {
+  const dx = P[0] - Jp[0], dy = P[1] - Jp[1], d = Math.hypot(dx, dy);
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const mx = Jp[0] + a * dx / d, my = Jp[1] + a * dy / d;
+  const c1 = [mx - h * dy / d, my + h * dx / d], c2 = [mx + h * dy / d, my - h * dx / d];
+  return (c1[1] > c2[1]) === up ? c1 : c2;
+}
+function solve(s) {
+  const P = [s.px, s.py], B = [elbow(J[0], P, false), elbow(J[1], P, true)];
+  const phi = B.map((b, i) => Math.atan2(b[1] - J[i][1], b[0] - J[i][0]) / DG);
+  const psi = B.map(b => Math.atan2(P[1] - b[1], P[0] - b[0]) / DG);
+  return {P, B, phi, psi};
+}
+const Tm = (x = 0, y = 0, z = 0) => new THREE.Matrix4().makeTranslation(x, y, z);
+const Rm = (ax, deg) => new THREE.Matrix4()['makeRotation' + ax](deg * DG);
+const REF = DK.ref;
+function worldOf(th) { return Rm('Z', th + K.MOUNT).multiply(Tm(0, K.Y0, 0)).multiply(Rm('X', 90)); }
+function poseM(kind, s, q) {
+  const W = worldOf(s.th);
+  switch (kind[0]) {
+    case 'B': return new THREE.Matrix4();
+    case 'Y': return Rm('Z', s.th);
+    case 'T': return Rm('Z', s.th + K.MOUNT);
+    case 'P': return W;
+    case 'J': { const i = +kind[1], [x, y] = J[i]; return W.multiply(Tm(x, y)).multiply(Rm('Z', q.phi[i] - REF.phi[i])).multiply(Tm(-x, -y)); }
+    case 'D': { const i = +kind[1], b = q.B[i], b0 = REF.B[i]; return W.multiply(Tm(b[0], b[1])).multiply(Rm('Z', q.psi[i] - REF.psi[i])).multiply(Tm(-b0[0], -b0[1])); }
+    case 'E': { const i = +kind[1]; return W.multiply(Tm(q.B[i][0] - REF.B[i][0], q.B[i][1] - REF.B[i][1])); }
+    case 'H': return W.multiply(Tm(q.P[0] - REF.xy[0], q.P[1] - REF.xy[1]));
+    case 'G': {
+      const G = W.multiply(Tm(q.P[0], q.P[1], K.GC)).multiply(Rm('Z', q.psi[0] - K.PSI_REF));
+      if (kind === 'G0') return G;
+      G.multiply(Rm('Z', s.A)); if (kind === 'GA') return G;
+      G.multiply(Rm('Y', s.B)); if (kind === 'GB') return G;
+      return G.multiply(Rm('X', s.C));
+    }
+  }
+  throw new Error(kind);
+}
+
+// ---------------------------------------------------------------- workspace polygon
+const WSP = DK.ws;
+function inside(x, y) {
+  let c = false;
+  for (let i = 0, j = WSP.length - 1; i < WSP.length; j = i++) {
+    const [xi, yi] = WSP[i], [xj, yj] = WSP[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function nearestInside(x, y) {
+  if (inside(x, y)) return [x, y];
+  let best = null, bd = 1e9;
+  for (let i = 0, j = WSP.length - 1; i < WSP.length; j = i++) {
+    const [ax, ay] = WSP[j], [bx, by] = WSP[i], vx = bx - ax, vy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)));
+    const px = ax + t * vx, py = ay + t * vy, d = Math.hypot(px - x, py - y);
+    if (d < bd) { bd = d; best = [px, py]; }
+  }
+  const cx = REF.xy[0], cy = REF.xy[1], k = 0.3 / Math.hypot(best[0] - cx, best[1] - cy);
+  return [best[0] + (cx - best[0]) * k, best[1] + (cy - best[1]) * k];          // a hair inside the edge
+}
+
+// ---------------------------------------------------------------- state
+const st = {px: REF.xy[0], py: REF.xy[1], th: 0, A: 0, B: 0, C: 0, step: 0};
+
+// ---------------------------------------------------------------- scene
+const view = $('view'), canvas = $('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 5, 8000);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 2.1);
+sun.position.set(450, 1000, -350); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004;
+Object.assign(sun.shadow.camera, {left: -500, right: 500, top: 500, bottom: -500, near: 100, far: 2600});
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.8); fill.position.set(-600, 300, 500); scene.add(fill);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.12;
+const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);   // desk z up -> three y up
+
+const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({color: c, roughness: 0.55, metalness: 0.05}, o));
+const MAT = {
+  shell: M(0x3a3e44), shell2: M(0x2f3338), print: M(0xc4c8cd), print2: M(0xa9aeb4), print3: M(0xb9bdc3), print4: M(0xb9bdc3),
+  steel: M(0xc9ccd1, {roughness: 0.3, metalness: 0.7}), alu: M(0xd5d8dc, {roughness: 0.35, metalness: 0.6}),
+  motor: M(0x9aa0a6, {roughness: 0.35, metalness: 0.6}), pcb: M(0x1f6f43), pcb2: M(0x1a4f7a), cable: M(0x1b1d20),
+  handle: M(0xf2b632), estop: M(0xe8251a), stop: M(0xe8251a, {polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
+};
+// axis colours (Okabe-Ito, the same as desk_gimbal.html): the part that turns about an axis wears it
+const AXC = {M1: 0x56b4e9, M2: 0x7f3c8d, M3: 0xcc79a7, A: 0x0072b2, B: 0x009e73, C: 0xf2b632};
+const AXM = Object.fromEntries(Object.entries(AXC).map(([k, c]) => [k, M(c)]));
+const AXIS_OF = {sector_0: 'M1', proximal_lower: 'M1', bal_lever_0: 'M1', sector_1: 'M2', proximal_upper: 'M2', bal_lever_1: 'M2',
+  yaw_sector: 'M3', a_yoke: 'A', inner_yoke: 'B', stylus: 'C', stylus_plug: 'C'};
+const SHELL = new Set(['chassis_front', 'chassis_rear', 'tower_cover', 'pedestal', 'base_lid', 'base_skirt', 'base_tray', 'motor_cup', 'upper_cup']);
+const ghost = new Map();
+function ghostOf(m) {
+  if (!ghost.has(m)) { const g = m.clone(); Object.assign(g, {transparent: true, opacity: 0.16, depthWrite: false}); ghost.set(m, g); }
+  return ghost.get(m);
+}
+const hot = new Map();
+function hotOf(m) {
+  if (!hot.has(m)) { const g = m.clone(); g.color.set(0xe8251a); g.emissive = new THREE.Color(0x5a0e0a); hot.set(m, g); }
+  return hot.get(m);
+}
+
+// ---------------------------------------------------------------- balance line and spring (drawn here, they stretch)
+const B_ = DK.bal, balG = new THREE.Group(); balG.matrixAutoUpdate = false; root.add(balG);
+const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+function seg(mat) { const o = new THREE.Mesh(unitCyl, mat); o.matrixAutoUpdate = false; o.castShadow = true; balG.add(o); return o; }
+const balParts = [0, 1].map(() => ({line1: seg(MAT.cable), line2: seg(MAT.cable), spring: seg(MAT.steel), arc: null}));
+const up = new THREE.Vector3(0, 1, 0);
+function place(o, a, b, r) {
+  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), d = vb.clone().sub(va), L = d.length();
+  o.matrix.compose(va.add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d.normalize()), new THREE.Vector3(r, Math.max(L, 0.01), r));
+}
+function drawBalance(q) {
+  balG.matrix.copy(worldOf(st.th));
+  for (let i = 0; i < 2; i++) {
+    const [jx, jy] = J[i], t = (q.phi[i] + B_.ALPHA[i]) * DG, a = B_.a[i], z = B_.CORD_Z;
+    const pin = [jx + a * Math.cos(t), jy + a * Math.sin(t)], [cx, cy] = B_.PULLEY[i], R = B_.R;
+    const d = Math.hypot(pin[0] - cx, pin[1] - cy), th = Math.atan2(pin[1] - cy, pin[0] - cx) + Math.acos(R / d);
+    const ex = B_.EXIT[i] * DG, w = ((ex - th) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+    const L = Math.sqrt(d * d - R * R) + R * w, sLen = B_.free[i] + Math.max(L - B_.L0[i], 0), c = B_.head[i] - sLen;
+    const tp = [cx + R * Math.cos(th), cy + R * Math.sin(th)], xp = [cx + R * Math.cos(ex), cy + R * Math.sin(ex)];
+    const [dx, dy] = B_.DIR[i], S = [xp[0] + dx * c, xp[1] + dy * c];
+    const p = balParts[i];
+    place(p.line1, [...pin, z], [...tp, z], 0.5);
+    place(p.line2, [...xp, z], [...S, z], 0.5);
+    place(p.spring, [...S, z], [S[0] + dx * (sLen - 0.3), S[1] + dy * (sLen - 0.3), z], 5.0);
+    if (p.arc) { balG.remove(p.arc); p.arc.geometry.dispose(); }
+    p.arc = new THREE.Mesh(new THREE.TorusGeometry(R + 0.25, 0.5, 6, 24, Math.max(w, 0.01)), MAT.cable);
+    p.arc.matrixAutoUpdate = false; p.arc.matrix.copy(Tm(cx, cy, z).multiply(Rm('Z', th / DG))); balG.add(p.arc);
+  }
+}
+
+// ---------------------------------------------------------------- meshes from the packed data
+const parts = [], byName = new Map();
+let floorZ = 0;
+async function load() {
+  const bin = Uint8Array.from(atob(DK.gz), c => c.charCodeAt(0));
+  const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  let off = 0;
+  for (const p of DK.parts) {
+    const qv = new Int16Array(buf, off, p.v * 3); off += p.v * 6;
+    const ix = new Uint16Array(buf, off, p.t * 3); off += p.t * 6;
+    const pos = new Float32Array(p.v * 3);
+    for (let i = 0; i < p.v * 3; i++) pos[i] = p.c[i % 3] + qv[i] * DK.q;
+    let g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(ix), 1));
+    g = toCreasedNormals(g, 0.55);
+    const base = p.m === 'stop' ? MAT.stop : AXM[AXIS_OF[p.n]] || MAT[p.m] || MAT.print;
+    const o = new THREE.Mesh(g, base);
+    o.matrixAutoUpdate = false; o.castShadow = p.m !== 'stop'; o.receiveShadow = true;
+    if (p.m === 'stop') o.renderOrder = 2;
+    const e = {o, n: p.n, k: p.k, base, F: p.f ? new THREE.Matrix4().fromArray(p.f) : null, anim: null};
+    if (e.F) e.Fi = e.F.clone().invert();
+    root.add(o); parts.push(e); byName.set(p.n, e);
+    if (p.k === 'B') { g.computeBoundingBox(); floorZ = Math.min(floorZ, g.boundingBox.min.z); }
+  }
+  const desk = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), M(0xcfc9bf, {roughness: 0.9}));
+  desk.rotation.x = -Math.PI / 2; desk.position.y = floorZ - 0.2; desk.receiveShadow = true; scene.add(desk);
+}
+
+// ---------------------------------------------------------------- assembly steps
+const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const span = (t, a, b) => ease((t - a) / (b - a));
+const local = (e, L) => e.F.clone().multiply(L).multiply(e.Fi);                    // a move in the part's own frame
+function tilt(py, pz, deg, oy, oz) { return Tm(0, oy, oz).multiply(Tm(0, py, pz)).multiply(Rm('X', deg)).multiply(Tm(0, -py, -pz)); }
+const S = name => ST[name];
+const STEPS = [
+  {t: 'ภาพรวม', p: 'เลือกขั้นการประกอบ หรือขยับมือจับด้วยแผนผังและแถบเลื่อน ชิ้นที่หมุนรอบแกนไหนใช้สีของแกนนั้น', parts: []},
+  {t: 'ปลอกพิมพ์ใต้เสา', p: 'yaw_collar ล็อกกับปลายเพลา 8 มม. ด้วยสกรูตั้ง M3 สองตัวในน็อตฝัง ตัวหนึ่งลงบนร่อง D ขันก่อนดันเพลาขึ้นจากใต้ถาด เพราะในเครื่องไขควงเข้าไม่ถึง บ่าสูง 1 มม. บนปลอกแตะวงในของลูกปืนล่าง ใช้แทนปลอกเหล็กที่ต้องซื้อและแหวนพิมพ์ ปลอกจับเพลาได้ราว 200 N คิดมือ เผื่อ 3.4 เท่าของน้ำหนักฐาน',
+    parts: ['yaw_collar'], move: ['yaw_shaft', 'yaw_collar'], ghost: true, ghostAlso: ['ballast_counterweight', 'yaw_sector', 'cable_yaw', 'motor_yaw', 'drum_yaw', 'esp32', 'e_stop', 'bts7960_0', 'bts7960_1', 'bts7960_2',
+      'bts7960_sink_0', 'bts7960_sink_1', 'bts7960_sink_2'],
+    look: ['yaw_collar', 'yaw_shaft'], dir: [-0.75, 0.3, 0.8],
+    anim: (e, t) => Tm(0, 0, -70 * (1 - span(t, 0.05, 0.8)))},
+  {t: 'บอร์ด encoder กดล็อก', p: 'สอดขอบบอร์ดเข้าใต้ขอบคงที่ก่อน แล้วกดอีกด้านลง คานบางหนา 0.8 มม. ที่ยึดปลายสองข้างแอ่นหลบ แล้วสันยื่น 0.45 มม. บนคานล็อกขอบบอร์ด คานยืด 0.70% จากขีด 1.5% แรงกดราว 2 N ไม่มีสกรู M2 บอร์ดสองตัวอยู่บนแผ่นหน้า ตัวที่สามอยู่ใต้ฝาฐาน',
+    parts: ['encoder_m0', 'encoder_m1', 'encoder_m2'], ghost: true,
+    ghostAlso: ['sector_0', 'sector_1', 'cable_sector_0', 'cable_sector_1', 'proximal_lower', 'proximal_upper', 'clamp_bolt_0', 'clamp_bolt_1', 'drum_0', 'drum_1'], look: ['encoder_m0', 'encoder_m1'], dir: [-1, 0.3, -0.45],
+    anim: (e, t) => local(e, tilt(K.ENC_H, K.ENC_BACK, 28 * (1 - span(t, 0.45, 0.85)), 0, -9 * (1 - span(t, 0.05, 0.45))))},
+  {t: 'ประกบกล่องสองซีก', p: 'ซีกหลังสวมเข้าซีกหน้า ลิ้นสูง 2 มม. หนา 1.3 มม. รอบผนังเข้าร่อง เผื่อ 0.15 มม. หมุดนำสี่ตัวจัดตำแหน่ง ลิ้นรับแรงเฉือน สกรูเหลือ M3 สี่ตัวที่มุมไว้ดึงให้ชิด d13 ใช้หกตัว',
+    parts: ['chassis_rear'], hide: ['tower_cover'], look: ['chassis_rear', 'chassis_front'], dir: [0.9, 0.45, 0.8],
+    anim: (e, t) => Tm(0, 0, 60 * (1 - span(t, 0.05, 0.85)))},
+  {t: 'รางสปริงชิ้นเดียว', p: 'รางแนวตั้งกับรางแนวนอนรวมเป็น bal_frame รูปตัว L ขนาด 172 × 224 มม. ยึดแผ่นหลังด้วย M3 สี่ตัว หูรอกสองชิ้นสวมบนเดือยพิมพ์รัศมี 1.9 มม. น็อตของแกนรอกกดหูไว้ จุดนี้ลดจาก M3 แปดตัวเหลือสี่ ไม่รวมรางเข้ากับแผ่นหลังเพราะแผ่นหลังพิมพ์เอาหน้าหลังลงฐาน',
+    parts: ['bal_frame', 'bal_ear_0', 'bal_ear_1'], hide: ['tower_cover'], look: ['bal_frame'], dir: [1, 0.45, 0.35],
+    anim: (e, t) => e.n === 'bal_frame' ? Tm(0, 0, 45 * (1 - span(t, 0.05, 0.55))) : Tm(0, 0, 25 * (1 - span(t, 0.55, 0.9)))},
+  {t: 'ฝา encoder ของ gimbal', p: 'บอร์ดกดล็อกในรังใต้ฝาก่อน คานยืด 1.09% แรงกดราว 3.8 N จากนั้นเกี่ยวขอเกี่ยวกว้าง 8 มม. ใต้บากที่ขอบดุม กดฝาลง แล้วขัน M3 × 10 หนึ่งตัวที่อีกด้าน ลงเกลียวในเนื้อพิมพ์ ใช้แทน M2 สองตัวต่อฝา',
+    parts: ['enc_cap_gA', 'enc_cap_gB', 'enc_cap_gC', 'cap_screw_gA', 'cap_screw_gB', 'cap_screw_gC'], move: ['encoder_gA', 'encoder_gB', 'encoder_gC'],
+    look: ['enc_cap_gA', 'enc_cap_gB', 'enc_cap_gC'], dir: [0.9, 0.75, -0.8],
+    anim: (e, t) => e.n.startsWith('cap_screw')
+      ? local(e, Tm(0, 0, 16 * (1 - span(t, 0.78, 0.98))).multiply(Rm('Z', 540 * (1 - span(t, 0.78, 0.98)))))
+      : local(e, tilt(K.HOOK_Y, K.HOOK_Z, 32 * (1 - span(t, 0.42, 0.75)), -5 * (1 - span(t, 0.05, 0.4)), 7 * (1 - span(t, 0.05, 0.4))))},
+  {t: 'ฝาครอบเลื่อนล็อก', p: 'วางฝาลงโดยเยื้องไปด้านหลัง 10 มม. แล้วดันมาข้างหน้า ครีบสี่ตัวในฝาเข้าไปอยู่ใต้ติ่งยื่นสี่ตัวบนผนังกล่อง ห่างกัน 0.2 มม. ฝาจึงยกไม่ขึ้น สันสองข้างกันไม่ให้เลื่อนกลับ ผนังฝาถ่างข้างละ 1.0 มม. ตอนผ่านสัน ไม่มีสกรู ต้องเว้นที่หลังเสา 10 มม. ไว้ถอดฝา และห้ามยกเครื่องที่ฝา',
+    parts: ['tower_cover'], look: ['tower_cover', 'pedestal'], dir: [0.95, 0.4, 0.75],
+    anim: (e, t) => Tm(0, 140 * (1 - span(t, 0.05, 0.6)), K.COVER_SLIDE * (1 - span(t, 0.68, 0.95)))},
+  {t: 'ก้อนหยุดแทนสกรู', p: 'ขอบตรงของ sector วิ่งมาแนบก้อนพิมพ์เมื่อเลยปลายช่วงใช้งาน 3° ก้อนของแกนล่างอยู่บนแผ่นหน้า แกนบนอยู่บนแผ่นหลัง แกนเสาอยู่ใต้ฝาฐาน ใช้แทนสกรู M4 กับน็อตสามชุด เลือกแกนด้านล่างเพื่อดันไปถึงก้อน',
+    parts: ['stop_m1', 'stop_m2', 'stop_m3', 'stop_a', 'stop_b'], ghost: true, ghostAlso: ['proximal_lower', 'proximal_upper', 'clamp_bolt_0', 'clamp_bolt_1'], look: ['stop_m1', 'stop_m2', 'sector_0', 'sector_1'], dir: [-1, 0.4, -0.35], stops: true},
+];
+const STOPS = [
+  ['M1 ล่าง', 'M1_lo', 'M1', 'แกนล่างชนก้อนบนแผ่นหน้า แรงจากแรงบิดเต็มของมอเตอร์ 121 N ที่รัศมี 27 มม. ความเค้นดัดที่โคนก้อน 2.6 MPa เผื่อ 9.7 เท่า'],
+  ['M1 บน', 'M1_hi', 'M1', 'ปลายอีกด้านของแกนล่าง ก้อนเดียวกันบนแผ่นหน้า'],
+  ['M2 ล่าง', 'M2_lo', 'M2', 'แกนบนชนก้อนบนแผ่นหลัง 0.6 MPa เผื่อ 43.9 เท่า'],
+  ['M2 บน', 'M2_hi', 'M2', 'ปลายอีกด้านของแกนบน ก้อนเดียวกันบนแผ่นหลัง'],
+  ['M3 เสา', 'M3_hi', 'M3', 'sector ของเสาชนก้อนใต้ฝาฐานที่ 43° แรง 169 N ที่รัศมี 26 มม. 6.0 MPa เผื่อ 4.2 เท่า'],
+  ['A', 'A_hi', 'A', 'แผ่น a_yoke ชนก้อนบนจานของแขนท่อนนอก ก้อนนี้มีมาตั้งแต่ d7 d14 ไม่ได้เปลี่ยน'],
+  ['B', 'B_hi', 'B', 'แขนของ inner_yoke ชนก้อนใต้แผ่น a_yoke มีมาตั้งแต่ d3 d14 ไม่ได้เปลี่ยน'],
+];
+let anim = null;                              // {t0, dur, step} or a pose tween {from, to}
+function setStep(k) {
+  st.step = k;
+  const s = STEPS[k];
+  document.querySelectorAll('#steps button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
+  $('capT').textContent = s.t; $('capP').textContent = s.p;
+  $('capB').innerHTML = s.stops ? STOPS.map((x, i) => `<button data-stop="${i}">${esc(x[0])}</button>`).join('') : '';
+  if (s.stops || s.ghost) setPose(REF.xy[0], REF.xy[1], 0, 0, 0, st.C, false);
+  else setPose(REF.xy[0], REF.xy[1], 0, 0, 0, 0, false);
+  frame(s.look, s.dir);
+  play();
+  snap();
+}
+function play() { const s = STEPS[st.step]; anim = s.anim ? {t0: performance.now(), dur: reduce ? 1 : 3200} : null; dirty = true; }
+let xray = false;
+function styleParts(t) {
+  const s = STEPS[st.step], hl = new Set(s.parts), mv = new Set([...(s.move || []), ...s.parts]), hide = new Set(s.hide || []);
+  const gh = xray || s.ghost, also = new Set(s.ghostAlso || []);
+  for (const e of parts) {
+    let m = e.base;
+    if (e.n.startsWith('stop_')) { e.o.visible = !!s.stops; continue; }
+    e.o.visible = !hide.has(e.n);
+    if (hl.has(e.n)) m = hotOf(m);
+    else if ((gh && SHELL.has(e.n)) || also.has(e.n)) m = ghostOf(m);
+    e.o.material = m;
+    e.o.castShadow = m === e.base || hl.has(e.n);
+    e.anim = s.anim && mv.has(e.n) && t < 1 ? s.anim(e, t) : null;
+  }
+}
+
+// ---------------------------------------------------------------- pose -> meshes
+let q = solve(st), dirty = true;
+function applyPose(t = 1) {
+  q = solve(st);
+  styleParts(t);
+  for (const e of parts) {
+    const P = poseM(e.k, st, q);
+    if (e.anim) P.multiply(e.anim);
+    e.o.matrix.copy(P);
+  }
+  drawBalance(q);
+  drawPad(); drawBars();
+}
+function setPose(px, py, th, A, B, C, user = true) {
+  Object.assign(st, {px, py, th, A, B, C});
+  $('sTh').value = th; $('sA').value = A; $('sB').value = B; $('sC').value = C;
+  if (user) tween = null;
+  dirty = true; snap();
+}
+let tween = null;
+function goStop(i) {
+  const [, key, ax, note] = STOPS[i], s = ST[key];
+  const to = {px: REF.xy[0], py: REF.xy[1], th: 0, A: 0, B: 0, C: st.C};
+  if (s.xy) [to.px, to.py] = s.xy;
+  if (ax === 'M3') to.th = s.theta;
+  if (ax === 'A') to.A = s.angle;
+  if (ax === 'B') to.B = s.angle;
+  $('capP').textContent = `${note} ชนเมื่อเลยปลายช่วง ${s.over.toFixed(1)}°`;
+  tween = {t0: performance.now(), dur: reduce ? 1 : 1400, from: {...st}, to};
+  const look = {M1: ['stop_m1', 'sector_0'], M2: ['stop_m2', 'sector_1'], M3: ['stop_m3', 'yaw_sector'], A: ['stop_a', 'a_yoke'], B: ['stop_b', 'inner_yoke']}[ax];
+  const dir = {M1: [-1, 0.4, -0.35], M2: [1, 0.4, 0.35], M3: [0.3, 1, -0.4], A: [0.9, 0.75, -0.8], B: [0.9, 0.75, -0.8]}[ax];
+  Object.assign(st, to); q = solve(st); applyPose(1); frame(look, dir, 2.2);
+  Object.assign(st, tween.from);
+}
+
+// ---------------------------------------------------------------- camera framing
+function frame(names, dir, k = 1.7) {
+  const box = new THREE.Box3();
+  root.updateMatrixWorld(true);
+  const list = names && names.length ? names.map(n => byName.get(n)).filter(Boolean) : parts.filter(e => !e.n.startsWith('stop_'));
+  for (const e of list) { e.o.geometry.computeBoundingBox(); box.union(e.o.geometry.boundingBox.clone().applyMatrix4(e.o.matrixWorld)); }
+  const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+  const d = dir ? new THREE.Vector3(...dir).normalize() : camera.position.clone().sub(controls.target).normalize();
+  const dist = Math.max(r * k / Math.tan(camera.fov * DG / 2), 220);
+  controls.target.copy(c); camera.position.copy(c).addScaledVector(d, dist); controls.update(); dirty = true;
+}
+
+// ---------------------------------------------------------------- workspace pad (plane x across, height up)
+const pad = $('pad'), NS = 'http://www.w3.org/2000/svg';
+const PX = [-40, 470], PY = [40, 518], SW = 320, SH = 300;
+const sx = x => (x - PX[0]) / (PX[1] - PX[0]) * SW, sy = y => SH - (y - PY[0]) / (PY[1] - PY[0]) * SH;
+const ux = X => PX[0] + X / SW * (PX[1] - PX[0]), uy = Y => PY[0] + (SH - Y) / SH * (PY[1] - PY[0]);
+pad.innerHTML = `<rect x="${sx(-28)}" y="${sy(K.CH_Y[1])}" width="${sx(100) - sx(-28)}" height="${sy(K.CH_Y[0]) - sy(K.CH_Y[1])}" rx="6" fill="#3a3e44" opacity=".85"/>
+<polygon points="${WSP.map(([x, y]) => sx(x).toFixed(1) + ',' + sy(y).toFixed(1)).join(' ')}" fill="#9aa3ab" opacity=".35" stroke="#9aa3ab"/>
+<g id="pl"></g><text x="8" y="${SH - 8}" font-size="12" fill="currentColor" opacity=".7">เสา</text>`;
+function drawPad() {
+  const [b0, b1] = q.B, P = q.P;
+  const L = (a, b, c, w) => `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  $('pl').innerHTML = L(J[0], b0, '#56b4e9', 5) + L(J[1], b1, '#7f3c8d', 5) + L(b0, P, '#b9bdc3', 4) + L(b1, P, '#8f969e', 4) +
+    `<circle cx="${sx(P[0])}" cy="${sy(P[1])}" r="9" fill="#f2b632" stroke="#15181b" stroke-width="1.5"/>` +
+    J.map(j => `<circle cx="${sx(j[0])}" cy="${sy(j[1])}" r="4" fill="#15181b"/>`).join('');
+}
+let dragging = false;
+function padAt(ev) {
+  const r = pad.getBoundingClientRect(), X = (ev.clientX - r.left) / r.width * SW, Y = (ev.clientY - r.top) / r.height * SH;
+  const [x, y] = nearestInside(ux(X), uy(Y));
+  if (st.step === 7) clampGimbal();
+  setPose(x, y, st.th, st.A, st.B, st.C);
+}
+pad.addEventListener('pointerdown', e => { dragging = true; pad.setPointerCapture(e.pointerId); padAt(e); });
+pad.addEventListener('pointermove', e => { if (dragging) padAt(e); });
+pad.addEventListener('pointerup', () => { dragging = false; });
+pad.addEventListener('keydown', e => {
+  const d = {ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5]}[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const [x, y] = nearestInside(st.px + d[0], st.py + d[1]);
+  setPose(x, y, st.th, st.A, st.B, st.C);
+});
+function clampGimbal() {
+  st.th = Math.max(-40, Math.min(40, st.th)); st.A = Math.max(-110, Math.min(110, st.A)); st.B = Math.max(-70, Math.min(70, st.B));
+  if (!inside(st.px, st.py)) [st.px, st.py] = nearestInside(st.px, st.py);
+}
+
+// ---------------------------------------------------------------- bars: angle, travel and the stops
+const BARS = [
+  ['M1', 'M1 ข้อล่าง', () => q.phi[0], K.PHI[0], [ST.M1_lo.phi, ST.M1_hi.phi]],
+  ['M2', 'M2 ข้อบน', () => q.phi[1], K.PHI[1], [ST.M2_lo.phi, ST.M2_hi.phi]],
+  ['M3', 'M3 เสา', () => st.th, K.YAW, [ST.M3_lo.theta, ST.M3_hi.theta]],
+  ['A', 'A ก้มเงย', () => st.A, K.GIMBAL.A, [ST.A_lo.angle, ST.A_hi.angle]],
+  ['B', 'B ซ้ายขวา', () => st.B, K.GIMBAL.B, [ST.B_lo.angle, ST.B_hi.angle]],
+  ['C', 'C บิด', () => st.C, [-180, 180], null],
+];
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+$('bars').innerHTML = BARS.map(([k, label, , rg, sp]) => {
+  const lo = sp ? sp[0] - 6 : -180, hi = sp ? sp[1] + 6 : 180, pc = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + '%';
+  return `<div class="row" style="--c:${hex(AXC[k])}"><span><i class="sw"></i>${esc(label)}</span>
+<div class="bar" data-lo="${lo}" data-hi="${hi}"><i class="in" style="left:${pc(rg[0])};right:calc(100% - ${pc(rg[1])})"></i>${sp ? sp.map(v => `<i class="st" style="left:${pc(v)}"></i>`).join('') : ''}<i class="mk"></i></div>
+<b id="v${k}">0°</b></div>`;
+}).join('');
+function drawBars() {
+  BARS.forEach(([k, , f]) => {
+    const v = f(), b = $('v' + k).previousElementSibling, lo = +b.dataset.lo, hi = +b.dataset.hi;
+    b.querySelector('.mk').style.left = ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * 100) + '%';
+    $('v' + k).textContent = v.toFixed(1) + '°';
+  });
+  $('oTh').textContent = st.th.toFixed(1) + '°'; $('oA').textContent = st.A.toFixed(0) + '°'; $('oB').textContent = st.B.toFixed(0) + '°'; $('oC').textContent = st.C.toFixed(0) + '°';
+}
+
+// ---------------------------------------------------------------- controls
+$('steps').innerHTML = STEPS.map((s, i) => `<button data-step="${i}" aria-pressed="${i === 0}">${esc(s.t)}</button>`).join('');
+$('steps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setStep(+b.dataset.step); });
+$('capB').addEventListener('click', e => { const b = e.target.closest('button'); if (b) goStop(+b.dataset.stop); });
+$('replay').addEventListener('click', () => { if (STEPS[st.step].anim) play(); });
+$('xray').addEventListener('click', e => { xray = !xray; e.currentTarget.setAttribute('aria-pressed', String(xray)); dirty = true; });
+for (const [id, key] of [['sTh', 'th'], ['sA', 'A'], ['sB', 'B'], ['sC', 'C']])
+  $(id).addEventListener('input', e => { st[key] = +e.target.value; if (key !== 'C') clampGimbal(); tween = null; dirty = true; snap(); });
+$('pMid').addEventListener('click', () => setPose(REF.xy[0], REF.xy[1], 0, 0, 0, 0));
+$('vUser').addEventListener('click', () => frame(null, [0.35, 0.3, -1], 1.25));
+$('vSide').addEventListener('click', () => frame(null, [1, 0.15, -0.05], 1.25));
+$('vBack').addEventListener('click', () => frame(null, [-0.5, 0.35, 1], 1.25));
+controls.addEventListener('change', () => { dirty = true; });
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true;
+}
+const ro = new ResizeObserver(resize); ro.observe(canvas);
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  controls.update();
+  let t = 1;
+  if (tween) {
+    const u = ease((now - tween.t0) / tween.dur);
+    for (const k of ['px', 'py', 'th', 'A', 'B', 'C']) st[k] = tween.from[k] + (tween.to[k] - tween.from[k]) * u;
+    if (u >= 1) tween = null;
+    dirty = true;
+  }
+  if (anim) { t = Math.min(1, (now - anim.t0) / anim.dur); if (t >= 1) anim = null; dirty = true; }
+  if (!dirty || !parts.length) return;
+  applyPose(t);
+  renderer.render(scene, camera);
+  dirty = false;
+}
+
+// keep the pose and the step across a reload of a new version
+const snap = () => window.claude?.hot?.snapshot?.(() => ({px: st.px, py: st.py, th: st.th, A: st.A, B: st.B, C: st.C, step: st.step}));
+async function start(d) {
+  try { await load(); } catch (err) { hint.textContent = 'โหลดแบบจำลองไม่ได้: ' + err.message; return; }
+  hint.textContent = 'ลากในภาพเพื่อหมุนมุมมอง หมุนล้อหรือสองนิ้วเพื่อซูม';
+  resize(); applyPose(1); frame(null, [0.55, 0.42, -1], 1.15);
+  if (d && typeof d.step === 'number') {
+    setStep(d.step);
+    setPose(d.px ?? st.px, d.py ?? st.py, d.th ?? 0, d.A ?? 0, d.B ?? 0, d.C ?? 0, false);
+  }
+  requestAnimationFrame(tick);
+}
+window.d14 = {st, parts, setPose, solve};                         // for checks from the console
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

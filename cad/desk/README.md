@@ -62,7 +62,7 @@
 
 ![gimbal เปิดฝาครอบ เห็นแม่เหล็กและบอร์ดทั้งสามแกน](../../docs/img/desk_gimbal_open.jpg)
 
-หน้าเว็บ three.js (ตามรูปทรง d7 ชิ้นส่วนใช้สีประจำแกน ดูตารางสีใน [docs/sim](../../docs/sim/README.md)) สำหรับลองลากแท่งจับด้วยนิ้วหรือเมาส์ และดูมุม encoder กับตัวหยุดของแต่ละแกน อยู่ที่ [docs/sim/desk_gimbal.html](../../docs/sim/desk_gimbal.html) รุ่นของ d2 และหน้าเว็บอื่นอยู่ใน [docs/sim](../../docs/sim/README.md) เปิดในเบราว์เซอร์ที่ต่ออินเทอร์เน็ตได้ (โหลด three.js จาก jsdelivr)
+หน้าเว็บ three.js (ตามรูปทรง d7 ชิ้นส่วนใช้สีประจำแกน ดูตารางสีใน [docs/sim](../../docs/sim/README.md)) สำหรับลองลากแท่งจับด้วยนิ้วหรือเมาส์ และดูมุม encoder กับตัวหยุดของแต่ละแกน อยู่ที่ [docs/sim/desk_gimbal.html](../../docs/sim/desk_gimbal.html) แบบจำลองของ d14 ที่ใช้รูปทรงจริงทุกชิ้นและมีขั้นการประกอบที่ d14 เปลี่ยน อยู่ที่ [docs/sim/desk_d14.html](../../docs/sim/desk_d14.html) รุ่นของ d2 และหน้าเว็บอื่นอยู่ใน [docs/sim](../../docs/sim/README.md) เปิดในเบราว์เซอร์ที่ต่ออินเทอร์เน็ตได้ (โหลด three.js จาก jsdelivr)
 
 ## สปริงชดเชยน้ำหนัก (d4)
 
@@ -687,4 +687,8 @@ cd cad/desk && ../../.venv/bin/python bearing_section.py
 cd cad/desk && ../../.venv/bin/python snap_section.py
 ```
 
-`desk.py` เขียน STL ผลตรวจ และแบบตัดแผ่นเหล็กลง `versions/d14` และไฟล์ฉากลง `build/` ซึ่งไม่ได้เก็บใน git `encoder_section.py` วาดรูปตัดของ encoder มอเตอร์ลง `docs/img` `bearing_section.py` วาดรูปตัดของแกนหมุนลงที่เดียวกัน `snap_section.py` วาดรูปตัดของจุดล็อกที่ไม่ใช้สกรู (d14) `render_desk.py` ใช้ตัวช่วยจาก `cad/render_blender.py` ไฟล์ของรุ่นก่อนอยู่ครบใน [versions/d1](versions/d1/README.md) [versions/d2](versions/d2/README.md) [versions/d3](versions/d3/README.md) [versions/d4](versions/d4/README.md) [versions/d5](versions/d5/README.md) และ [versions/d6](versions/d6/README.md) พร้อมสคริปต์ที่สร้างมัน
+```bash
+cd cad/desk && ../../.venv/bin/python web_export.py
+```
+
+`desk.py` เขียน STL ผลตรวจ และแบบตัดแผ่นเหล็กลง `versions/d14` และไฟล์ฉากลง `build/` ซึ่งไม่ได้เก็บใน git `encoder_section.py` วาดรูปตัดของ encoder มอเตอร์ลง `docs/img` `bearing_section.py` วาดรูปตัดของแกนหมุนลงที่เดียวกัน `snap_section.py` วาดรูปตัดของจุดล็อกที่ไม่ใช้สกรู (d14) `web_export.py` เขียนรูปทรงทุกชิ้นกับค่าที่ใช้ขยับแกนลง `docs/sim/desk_d14_model.js` ให้หน้า [desk_d14.html](../../docs/sim/desk_d14.html) และตรวจสูตรขยับเทียบกับ `desk.assembly()` ก่อนเขียน `render_desk.py` ใช้ตัวช่วยจาก `cad/render_blender.py` ไฟล์ของรุ่นก่อนอยู่ครบใน [versions/d1](versions/d1/README.md) [versions/d2](versions/d2/README.md) [versions/d3](versions/d3/README.md) [versions/d4](versions/d4/README.md) [versions/d5](versions/d5/README.md) และ [versions/d6](versions/d6/README.md) พร้อมสคริปต์ที่สร้างมัน
