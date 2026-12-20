@@ -1,6 +1,6 @@
 # Haptic TUI สำหรับไม้ชักฟิวส์: ร่างออกแบบเฟส 1 (2 แกน, พื้นที่ 60×60 ซม., มอเตอร์ BLDC)
 
-ร่างวันที่ 18 ธ.ค. 2569 (เป้าแรง **10 N** ลดจาก 15 N, **เปลี่ยนจากเบรกเป็นมอเตอร์ BLDC** ตามที่ตกลงกัน) · อ้างอิงแนวคิดจาก Łącki & Rossa (2020) *Design and Control of a 3-DoF Parallel Passive Haptic Device*, IEEE ToH 13(4), [DOI 10.1109/TOH.2020.2983037](https://doi.org/10.1109/TOH.2020.2983037) (อ่านเฉพาะ abstract เพราะฉบับเต็มต้องล็อกอิน)
+ร่างวันที่ 18 ธ.ค. 2569 (เป้าแรง **10 N** ลดจาก 15 N, **เปลี่ยนจากเบรกเป็นมอเตอร์ BLDC** ตามที่ตกลงกัน) · พัฒนาต่อจาก Hapkit 3.0 ของ Stanford (ดูข้อ 6B) ส่วนงานของ Łącki & Rossa (2020) ใช้เป็นงานเทียบในช่วงร่างแรกเท่านั้น
 
 ตัวเลขทั้งหมดในเอกสารนี้มาจาก simulation ในโฟลเดอร์ `sim/` ซึ่งรันซ้ำได้ ค่าทางกายภาพที่สมมติไว้ เช่นแรงเสียดทานค้างของเบรก เวลาตอบสนอง และความเฉื่อย ต้องแทนด้วยค่าจาก datasheet หรือค่าที่วัดจริงก่อนสั่งของ
 
@@ -355,7 +355,10 @@ cd sim && ../.venv/bin/python capstan_sizing.py   # แบบ 775 + capstan → 
 แก้ข้อกำหนดได้ที่ส่วนบนของแต่ละไฟล์ เช่น `SQUARE`, `F_TARGET`, `C_MAX`, `TAU_BRAKE`
 
 ## แหล่งอ้างอิงประกอบ
-- Łącki & Rossa (2020), IEEE ToH — [ieeexplore.ieee.org/document/9050501](https://ieeexplore.ieee.org/document/9050501)
+- **ต้นแบบที่พัฒนาต่อ:** Orta Martinez et al. (2016), *3-D Printed Haptic Devices for Educational Applications*, IEEE Haptics Symposium (Hapkit 3.0, Stanford): [hapkit.stanford.edu](https://hapkit.stanford.edu)
+
+งานอื่นที่ใช้เทียบ:
+- Łącki & Rossa (2020), *Design and Control of a 3-DoF Parallel Passive Haptic Device*, IEEE ToH 13(4): [ieeexplore.ieee.org/document/9050501](https://ieeexplore.ieee.org/document/9050501) (อ่านเฉพาะ abstract)
 - Yamine, Prini, Lavit Nicora, Dinon, Giberti & Malosio (2020), *A Planar Parallel Device for Neurorehabilitation*, Robotics 9(4):104 (PLANarm2)
 - Friedel, McKendrick, Sharlin & Suzuki (2025), *PantographHaptics*, IEEE TVCG 31(5):2736–2745, DOI 10.1109/TVCG.2025.3549869
 - Łącki (2020) MASc thesis, Ontario Tech — [eScholar](https://ontariotechu.scholaris.ca/items/87237d38-62cd-46c7-a5f1-5c46dd73dc88/full)

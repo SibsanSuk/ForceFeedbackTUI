@@ -12,8 +12,8 @@ Layout (top view, metres, radians):
           A1---A2           base joints, A1 = (-d/2, 0), A2 = (+d/2, 0)
 
 Working mode: P above the elbows, left elbow out to the left, right elbow out to the right.
-This is the planar sibling of the Delta structure in Lacki & Rossa (2020): every brake sits
-on the fixed base, so the moving parts stay light.
+Like the parallel devices it was compared with (for example Lacki & Rossa 2020), every actuator
+sits on the fixed base, so the moving parts stay light.
 """
 from __future__ import annotations
 
