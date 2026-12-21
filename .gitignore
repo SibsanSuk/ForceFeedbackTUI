@@ -5,3 +5,4 @@ __pycache__/
 cad/build/
 *.blend1
 cad/desk/build/
+cad/desk/bench/build/

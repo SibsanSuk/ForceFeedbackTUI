@@ -1,0 +1,231 @@
+{
+ "version": "xy1",
+ "material": "PLA",
+ "status": "model checks only, nothing printed yet",
+ "uses": "the arm drive of desk d14, unchanged (see cad/desk/versions/d14)",
+ "geometry": {
+  "base_board_to_front_plate_mm": 124.0,
+  "base_board_to_handle_bolt_head_mm": 217.3,
+  "base_board_to_knob_top_mm": 246.0,
+  "deck_top_world_mm": 121.0,
+  "leg_height_mm": 112.0,
+  "deck_board_mm": [
+   330.0,
+   445.0,
+   9.0
+  ],
+  "base_board_mm": [
+   610.0,
+   460.0,
+   12.0
+  ],
+  "handle_bolt": "M8 x 75 socket head",
+  "workspace": "as d14, 250 x 325 mm, level"
+ },
+ "print": {
+  "bench_wall": {
+   "size_mm": [
+    200.0,
+    60.1,
+    118.0
+   ],
+   "volume_cm3": 303.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 92,
+   "bed_contact_mm2": 11990,
+   "cg_over_contact": true,
+   "height_over_footprint": 2.0,
+   "brim": false,
+   "qty": 1,
+   "fits_256_bed": true,
+   "sha1": "16fcd8556876"
+  },
+  "bench_rest": {
+   "size_mm": [
+    200.0,
+    69.4,
+    88.0
+   ],
+   "volume_cm3": 334.4,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 0,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 13850,
+   "cg_over_contact": true,
+   "height_over_footprint": 1.3,
+   "brim": false,
+   "qty": 1,
+   "fits_256_bed": true,
+   "sha1": "32cdd4d1198e"
+  },
+  "bench_knob": {
+   "size_mm": [
+    34.0,
+    34.0,
+    60.5
+   ],
+   "volume_cm3": 29.9,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 277,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 381,
+   "cg_over_contact": true,
+   "height_over_footprint": 1.9,
+   "brim": false,
+   "qty": 1,
+   "fits_256_bed": true,
+   "sha1": "9feb2bc76466"
+  },
+  "bench_knob_cap": {
+   "size_mm": [
+    30.0,
+    30.0,
+    7.0
+   ],
+   "volume_cm3": 3.3,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 6,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 629,
+   "cg_over_contact": true,
+   "height_over_footprint": 0.2,
+   "brim": false,
+   "qty": 1,
+   "fits_256_bed": true,
+   "sha1": "6a73c859c441"
+  },
+  "bench_pointer": {
+   "size_mm": [
+    20.0,
+    20.0,
+    23.7
+   ],
+   "volume_cm3": 4.0,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 152,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 162,
+   "cg_over_contact": true,
+   "height_over_footprint": 1.2,
+   "brim": true,
+   "qty": 1,
+   "fits_256_bed": true,
+   "sha1": "752f0808bbb6"
+  },
+  "bench_leg": {
+   "size_mm": [
+    44.0,
+    44.0,
+    112.0
+   ],
+   "volume_cm3": 62.7,
+   "watertight": true,
+   "bodies": 1,
+   "overhang_flat_mm2": 1,
+   "overhang_sloped_mm2": 0,
+   "bed_contact_mm2": 1474,
+   "cg_over_contact": true,
+   "height_over_footprint": 2.5,
+   "brim": false,
+   "qty": 4,
+   "fits_256_bed": true,
+   "sha1": "1945b31a5c61"
+  }
+ },
+ "interference_centre_pose": [],
+ "sweep": {
+  "poses": 98,
+  "workspace_poses": 64,
+  "colliding_pairs": 0,
+  "pairs_with_a_bench_part": 0,
+  "worst": {}
+ },
+ "clearance": {
+  "pointer_tip_to_deck_mm": 1.0,
+  "lowest_arm_part_to_deck_mm": 4.2,
+  "knob_skirt_to_distal_upper_mm": 1.5,
+  "knob_to_nut_1_radial_mm": 4.09,
+  "bolt_tail_past_nut_2_mm": 5.2,
+  "motor_tab_to_base_board_mm": 8.3,
+  "bench_wall_top_to_proximal_links_mm": 16.0,
+  "pointer_to_chassis_closest_mm": {
+   "gap": 2.73,
+   "handle_plane_mm": [
+    99.8,
+    274.4
+   ]
+  }
+ },
+ "must_collide": [
+  {
+   "test": "bench_wall 1 mm into the chassis",
+   "blocked": true,
+   "note": "shared volume 5810.5 mm3 (the plate against the bottom wall)"
+  },
+  {
+   "test": "bench_rest shelf 1 mm up",
+   "blocked": true,
+   "note": "shared volume 3461.4 mm3 (the shelf against the rear plate)"
+  },
+  {
+   "test": "knob 2 mm lower",
+   "blocked": true,
+   "note": "shared volume 188.8 mm3 (the skirt on distal_upper)"
+  },
+  {
+   "test": "deck 5 mm higher",
+   "blocked": true,
+   "note": "shared volume 77.1 mm3 (the elbow bolt tails and the pointer)"
+  },
+  {
+   "test": "pointer 10 mm longer, handle folded in to the stops",
+   "blocked": true,
+   "note": "shared volume 205.5 mm3 (handle at plane 100, 274)"
+  }
+ ],
+ "force": {
+  "note": "no gravity torque in the arm plane; worst direction at each point; stall-limited current (standstill)",
+  "loop_resistance_ohm": 1.06,
+  "motor_current_for_10N_A": {
+   "worst": 8.9,
+   "median": 7.9
+  },
+  "stall_current_A": {
+   "12V": 11.3,
+   "24V": 22.6
+  },
+  "max_force_worst_direction_N": {
+   "12V": {
+    "worst": 12.9,
+    "median": 14.6
+   },
+   "24V": {
+    "worst": 26.3,
+    "median": 29.9
+   }
+  }
+ },
+ "from_d14": {
+  "chassis_front": 1,
+  "chassis_rear": 1,
+  "motor_cup": 1,
+  "upper_cup": 1,
+  "sector_lower": 1,
+  "sector_upper": 1,
+  "drum": 2,
+  "proximal": 2,
+  "distal_lower": 1,
+  "distal_upper": 1,
+  "elbow_spacer": 1,
+  "pin_washer": 8,
+  "pin_washer_thin": 3,
+  "yaw_collar": 2,
+  "fit_gauge": 1
+ }
+}
